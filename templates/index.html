@@ -7,7 +7,7 @@
 
     <meta
         name="viewport"
-        content="width=device-width, initial-scale=1.0"
+        content="width=device-width, initial-scale=1"
     >
 
     <title>FB2 Translator</title>
@@ -19,16 +19,8 @@
         }
 
         body {
-
             margin: 0;
-
             min-height: 100vh;
-
-            display: flex;
-
-            justify-content: center;
-
-            align-items: center;
 
             font-family:
                 Arial,
@@ -38,17 +30,19 @@
                 linear-gradient(
                     135deg,
                     #111827,
-                    #1e3a8a
+                    #1d4ed8
                 );
+
+            color: #111827;
         }
 
         .container {
-
             width: 100%;
+            max-width: 720px;
 
-            max-width: 650px;
+            margin: 60px auto;
 
-            padding: 40px;
+            padding: 35px;
 
             background: white;
 
@@ -60,27 +54,27 @@
                     0,
                     0,
                     0,
-                    0.3
+                    .3
                 );
         }
 
         h1 {
-
             text-align: center;
-
             margin-top: 0;
         }
 
-        .description {
-
+        .nav {
             text-align: center;
+            margin-bottom: 25px;
+        }
 
-            color: #6b7280;
-
-            margin-bottom: 30px;
+        .nav a {
+            color: #2563eb;
+            text-decoration: none;
         }
 
         .upload {
+            display: block;
 
             border: 2px dashed #9ca3af;
 
@@ -94,63 +88,83 @@
         }
 
         .upload:hover {
-
             border-color: #2563eb;
-
             background: #eff6ff;
         }
 
         input {
-
             display: none;
         }
 
-        button {
+        #filename {
+            text-align: center;
+            margin: 20px 0;
+        }
 
+        button,
+        .download {
             width: 100%;
-
-            padding: 14px;
-
-            margin-top: 20px;
 
             border: none;
 
             border-radius: 10px;
 
-            background: #2563eb;
-
-            color: white;
+            padding: 14px;
 
             font-size: 16px;
 
             cursor: pointer;
-        }
-
-        button:disabled {
-
-            background: #9ca3af;
-
-            cursor: not-allowed;
-        }
-
-        .filename {
-
-            margin-top: 15px;
 
             text-align: center;
         }
 
+        .start {
+            background: #2563eb;
+            color: white;
+        }
+
+        .pause {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .resume {
+            background: #16a34a;
+            color: white;
+        }
+
+        .download {
+            display: block;
+
+            background: #16a34a;
+
+            color: white;
+
+            text-decoration: none;
+
+            margin-top: 15px;
+        }
+
+        .buttons {
+            display: grid;
+
+            grid-template-columns:
+                1fr 1fr;
+
+            gap: 10px;
+
+            margin-top: 15px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
         .progress-container {
-
             margin-top: 30px;
-
-            display: none;
         }
 
         .progress-bar {
-
-            width: 100%;
-
             height: 25px;
 
             background: #e5e7eb;
@@ -161,7 +175,6 @@
         }
 
         .progress {
-
             width: 0%;
 
             height: 100%;
@@ -174,68 +187,45 @@
                 );
 
             transition:
-                width 0.3s ease;
+                width .3s;
         }
 
         .progress-text {
-
             text-align: center;
 
-            margin-top: 10px;
-
             font-weight: bold;
+
+            margin-top: 10px;
         }
 
         .details {
-
-            margin-top: 10px;
-
             text-align: center;
 
             color: #6b7280;
+
+            margin-top: 8px;
         }
 
         .status {
+            text-align: center;
 
             margin-top: 20px;
-
-            text-align: center;
 
             font-weight: bold;
         }
 
-        .success {
-
-            color: #16a34a;
-        }
-
         .error {
-
             color: #dc2626;
         }
 
-        .download {
-
-            display: none;
-
-            text-decoration: none;
-
-            text-align: center;
-
-            background: #16a34a;
-
-            color: white;
-
-            padding: 14px;
-
-            border-radius: 10px;
-
-            margin-top: 20px;
+        .success {
+            color: #16a34a;
         }
 
     </style>
 
 </head>
+
 
 <body>
 
@@ -245,23 +235,22 @@
         📚 FB2 Translator
     </h1>
 
-    <div class="description">
-        Перевод FB2 с русского на английский
+    <div class="nav">
+        <a href="/history">
+            История переводов
+        </a>
     </div>
 
 
-    <label
-        class="upload"
-        id="uploadArea"
-    >
+    <label class="upload">
 
         <strong>
-            Выберите FB2 файл
+            Выбрать FB2
         </strong>
 
         <br><br>
 
-        или перетащите его сюда
+        Нажмите или перетащите файл сюда
 
         <input
             type="file"
@@ -272,13 +261,11 @@
     </label>
 
 
-    <div
-        class="filename"
-        id="filename"
-    ></div>
+    <div id="filename"></div>
 
 
     <button
+        class="start"
         id="startButton"
         disabled
     >
@@ -287,407 +274,379 @@
 
 
     <div
-        class="progress-container"
         id="progressContainer"
+        class="progress-container hidden"
     >
 
         <div class="progress-bar">
 
             <div
-                class="progress"
                 id="progress"
+                class="progress"
             ></div>
 
         </div>
 
 
         <div
-            class="progress-text"
             id="progressText"
+            class="progress-text"
         >
             0%
         </div>
 
 
         <div
-            class="details"
             id="details"
+            class="details"
         >
         </div>
+
+
+        <div class="buttons">
+
+            <button
+                id="pauseButton"
+                class="pause"
+            >
+                Остановить
+            </button>
+
+            <button
+                id="resumeButton"
+                class="resume hidden"
+            >
+                Продолжить
+            </button>
+
+        </div>
+
+
+        <a
+            id="downloadButton"
+            class="download hidden"
+        >
+            Скачать FB2
+        </a>
 
     </div>
 
 
     <div
-        class="status"
         id="status"
-    ></div>
-
-
-    <a
-        class="download"
-        id="download"
+        class="status"
     >
-        Скачать переведённый FB2
-    </a>
+    </div>
 
 </div>
 
 
 <script>
 
-    const fileInput =
-        document.getElementById(
-            "fileInput"
-        );
+const fileInput =
+    document.getElementById(
+        "fileInput"
+    );
 
-    const uploadArea =
-        document.getElementById(
-            "uploadArea"
-        );
+const filename =
+    document.getElementById(
+        "filename"
+    );
 
-    const filename =
-        document.getElementById(
-            "filename"
-        );
+const startButton =
+    document.getElementById(
+        "startButton"
+    );
 
-    const startButton =
-        document.getElementById(
-            "startButton"
-        );
+const progressContainer =
+    document.getElementById(
+        "progressContainer"
+    );
 
-    const progressContainer =
-        document.getElementById(
-            "progressContainer"
-        );
+const progress =
+    document.getElementById(
+        "progress"
+    );
 
-    const progress =
-        document.getElementById(
-            "progress"
-        );
+const progressText =
+    document.getElementById(
+        "progressText"
+    );
 
-    const progressText =
-        document.getElementById(
-            "progressText"
-        );
+const details =
+    document.getElementById(
+        "details"
+    );
 
-    const details =
-        document.getElementById(
-            "details"
-        );
+const status =
+    document.getElementById(
+        "status"
+    );
 
-    const status =
-        document.getElementById(
-            "status"
-        );
+const pauseButton =
+    document.getElementById(
+        "pauseButton"
+    );
 
-    const download =
-        document.getElementById(
-            "download"
-        );
+const resumeButton =
+    document.getElementById(
+        "resumeButton"
+    );
 
-
-    let selectedFile = null;
-
-    let currentJobId = null;
-
-    let pollingTimer = null;
-
-
-    uploadArea.addEventListener(
-        "click",
-        () => {
-
-            fileInput.click();
-
-        }
+const downloadButton =
+    document.getElementById(
+        "downloadButton"
     );
 
 
-    fileInput.addEventListener(
-        "change",
-        () => {
+let selectedFile = null;
 
-            if (
-                fileInput.files.length
-            ) {
+let jobId = null;
 
-                selectFile(
-                    fileInput.files[0]
-                );
-
-            }
-
-        }
-    );
+let pollingTimer = null;
 
 
-    uploadArea.addEventListener(
-        "dragover",
-        event => {
+fileInput.addEventListener(
+    "change",
+    () => {
 
-            event.preventDefault();
-
-        }
-    );
-
-
-    uploadArea.addEventListener(
-        "drop",
-        event => {
-
-            event.preventDefault();
-
-            const file =
-                event.dataTransfer.files[0];
-
-            if (file) {
-
-                selectFile(file);
-
-            }
-
-        }
-    );
-
-
-    function selectFile(file) {
-
-        if (
-            !file.name
-                .toLowerCase()
-                .endsWith(".fb2")
-        ) {
-
-            status.textContent =
-                "Нужен FB2 файл.";
-
-            status.className =
-                "status error";
-
+        if (!fileInput.files.length) {
             return;
-
         }
 
-
-        selectedFile = file;
+        selectedFile =
+            fileInput.files[0];
 
         filename.textContent =
-            file.name;
+            selectedFile.name;
 
         startButton.disabled =
             false;
 
-        status.textContent = "";
+    }
+);
 
-        download.style.display =
-            "none";
 
+startButton.addEventListener(
+    "click",
+    startTranslation
+);
+
+
+async function startTranslation() {
+
+    if (!selectedFile) {
+        return;
     }
 
+    startButton.disabled = true;
 
-    startButton.addEventListener(
-        "click",
-        startTranslation
+    status.textContent =
+        "Загрузка книги...";
+
+    progressContainer.classList.remove(
+        "hidden"
     );
 
 
-    async function startTranslation() {
+    const formData =
+        new FormData();
 
-        if (!selectedFile) {
-            return;
+    formData.append(
+        "file",
+        selectedFile
+    );
+
+
+    try {
+
+        const response =
+            await fetch(
+                "/translate",
+                {
+                    method: "POST",
+                    body: formData
+                }
+            );
+
+
+        const data =
+            await response.json();
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                data.detail ||
+                "Ошибка загрузки"
+            );
+
         }
 
 
-        startButton.disabled =
-            true;
+        jobId =
+            data.job_id;
 
-        progressContainer.style.display =
-            "block";
-
-        status.className =
-            "status";
 
         status.textContent =
-            "Загрузка книги...";
+            "Перевод запущен...";
 
 
-        const formData =
-            new FormData();
+        poll();
 
-        formData.append(
-            "file",
-            selectedFile
+    } catch (error) {
+
+        showError(
+            error.message
         );
 
-
-        try {
-
-            const response =
-                await fetch(
-                    "/translate",
-                    {
-                        method: "POST",
-                        body: formData
-                    }
-                );
-
-
-            if (!response.ok) {
-
-                const error =
-                    await response.json();
-
-                throw new Error(
-                    error.detail ||
-                    "Ошибка запуска перевода"
-                );
-
-            }
-
-
-            const data =
-                await response.json();
-
-
-            currentJobId =
-                data.job_id;
-
-
-            status.textContent =
-                "Перевод запущен...";
-
-
-            pollJob();
-
-        } catch (error) {
-
-            status.textContent =
-                error.message;
-
-            status.className =
-                "status error";
-
-            startButton.disabled =
-                false;
-
-        }
+        startButton.disabled =
+            false;
 
     }
 
+}
 
-    async function pollJob() {
 
-        if (!currentJobId) {
+async function poll() {
+
+    if (!jobId) {
+        return;
+    }
+
+
+    try {
+
+        const response =
+            await fetch(
+                `/jobs/${jobId}`
+            );
+
+
+        const job =
+            await response.json();
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                job.detail ||
+                "Ошибка статуса"
+            );
+
+        }
+
+
+        updateUI(job);
+
+
+        if (
+            job.status ===
+            "completed"
+        ) {
+
             return;
         }
 
 
-        try {
+        if (
+            job.status ===
+            "failed"
+        ) {
 
-            const response =
-                await fetch(
-                    `/jobs/${currentJobId}`
-                );
-
-
-            if (!response.ok) {
-
-                throw new Error(
-                    "Не удалось получить статус."
-                );
-
-            }
-
-
-            const job =
-                await response.json();
-
-
-            updateProgress(job);
-
-
-            if (
-                job.status ===
-                "completed"
-            ) {
-
-                translationCompleted(
-                    job
-                );
-
-                return;
-
-            }
-
-
-            if (
-                job.status ===
-                "failed"
-            ) {
-
-                translationFailed(
-                    job
-                );
-
-                return;
-
-            }
-
-
-            pollingTimer =
-                setTimeout(
-                    pollJob,
-                    1000
-                );
-
-
-        } catch (error) {
-
-            status.textContent =
-                error.message;
-
-            status.className =
-                "status error";
-
-
-            pollingTimer =
-                setTimeout(
-                    pollJob,
-                    3000
-                );
-
+            return;
         }
 
-    }
 
+        pollingTimer =
+            setTimeout(
+                poll,
+                1000
+            );
 
-    function updateProgress(job) {
+    } catch (error) {
 
-        const percent =
-            job.progress || 0;
+        console.error(error);
 
-
-        progress.style.width =
-            `${percent}%`;
-
-
-        progressText.textContent =
-            `${percent}%`;
-
-
-        details.textContent =
-            `Обработано ${
-                job.completed_blocks
-            } из ${
-                job.total_blocks
-            } блоков`;
+        pollingTimer =
+            setTimeout(
+                poll,
+                3000
+            );
 
     }
 
+}
 
-    function translationCompleted(
-        job
+
+function updateUI(job) {
+
+    progress.style.width =
+        `${job.progress}%`;
+
+    progressText.textContent =
+        `${job.progress}%`;
+
+    details.textContent =
+        `Обработано ${
+            job.completed_blocks
+        } из ${
+            job.total_blocks
+        } блоков`;
+
+
+    if (
+        job.status ===
+        "processing"
+    ) {
+
+        status.textContent =
+            "Перевод выполняется...";
+
+        pauseButton.classList.remove(
+            "hidden"
+        );
+
+        resumeButton.classList.add(
+            "hidden"
+        );
+
+    }
+
+
+    if (
+        job.status ===
+        "queued"
+    ) {
+
+        status.textContent =
+            "Ожидание...";
+
+    }
+
+
+    if (
+        job.status ===
+        "paused"
+    ) {
+
+        status.textContent =
+            "Перевод остановлен.";
+
+        pauseButton.classList.add(
+            "hidden"
+        );
+
+        resumeButton.classList.remove(
+            "hidden"
+        );
+
+    }
+
+
+    if (
+        job.status ===
+        "completed"
     ) {
 
         progress.style.width =
@@ -696,14 +655,6 @@
         progressText.textContent =
             "100%";
 
-        details.textContent =
-            `Обработано ${
-                job.total_blocks
-            } из ${
-                job.total_blocks
-            } блоков`;
-
-
         status.textContent =
             "Перевод завершён!";
 
@@ -711,12 +662,21 @@
             "status success";
 
 
-        download.href =
+        pauseButton.classList.add(
+            "hidden"
+        );
+
+        resumeButton.classList.add(
+            "hidden"
+        );
+
+
+        downloadButton.href =
             job.download_url;
 
-        download.style.display =
-            "block";
-
+        downloadButton.classList.remove(
+            "hidden"
+        );
 
         startButton.disabled =
             false;
@@ -724,8 +684,9 @@
     }
 
 
-    function translationFailed(
-        job
+    if (
+        job.status ===
+        "failed"
     ) {
 
         status.textContent =
@@ -743,6 +704,63 @@
             false;
 
     }
+
+}
+
+
+pauseButton.addEventListener(
+    "click",
+    async () => {
+
+        if (!jobId) {
+            return;
+        }
+
+        await fetch(
+            `/jobs/${jobId}/pause`,
+            {
+                method: "POST"
+            }
+        );
+
+        poll();
+
+    }
+);
+
+
+resumeButton.addEventListener(
+    "click",
+    async () => {
+
+        if (!jobId) {
+            return;
+        }
+
+        await fetch(
+            `/jobs/${jobId}/resume`,
+            {
+                method: "POST"
+            }
+        );
+
+        poll();
+
+    }
+);
+
+
+function showError(
+    message
+) {
+
+    status.textContent =
+        message;
+
+    status.className =
+        "status error";
+
+}
 
 </script>
 

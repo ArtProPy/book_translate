@@ -1,12 +1,8 @@
-import logging
+import hashlib
 import re
 from pathlib import Path
-from typing import List, Tuple
 
 from lxml import etree
-
-from app.database import update_job
-from app.translator import GoogleTranslator
 
 
 TRANSLATABLE_TAGS = {
@@ -22,9 +18,7 @@ TRANSLATABLE_TAGS = {
 }
 
 
-def local_name(
-    element,
-) -> str:
+def local_name(element):
 
     if not isinstance(
         element.tag,
@@ -39,7 +33,7 @@ def local_name(
 
 def should_translate(
     element,
-) -> bool:
+):
 
     return (
         local_name(element)
@@ -47,11 +41,64 @@ def should_translate(
     )
 
 
-def collect_text_nodes(
-    root,
-) -> List[Tuple[object, str]]:
+def get_text(
+    node,
+    kind,
+):
 
-    result = []
+    if kind == "text":
+        return node.text or ""
+
+    return node.tail or ""
+
+
+def set_text(
+    node,
+    kind,
+    value,
+):
+
+    if kind == "text":
+        node.text = value
+    else:
+        node.tail = value
+
+
+def text_hash(
+    text: str,
+):
+
+    return hashlib.sha256(
+        text.encode("utf-8")
+    ).hexdigest()
+
+
+def parse_fb2(
+    path: Path,
+):
+
+    parser = etree.XMLParser(
+        remove_blank_text=False,
+        recover=False,
+        resolve_entities=False,
+    )
+
+    return etree.parse(
+        str(path),
+        parser,
+    )
+
+
+def collect_blocks(
+    tree,
+):
+
+    root = tree.getroot()
+
+    blocks = []
+
+    node_index = 0
+    block_index = 0
 
     for element in root.iter():
 
@@ -65,12 +112,23 @@ def collect_text_nodes(
             and element.text.strip()
         ):
 
-            result.append(
-                (
-                    element,
-                    "text",
-                )
+            text = element.text
+
+            blocks.append(
+                {
+                    "block_index": block_index,
+                    "node_index": node_index,
+                    "node_kind": "text",
+                    "original_text": text,
+                    "original_hash": text_hash(
+                        text
+                    ),
+                }
             )
+
+            block_index += 1
+
+        node_index += 1
 
         for child in element:
 
@@ -79,63 +137,41 @@ def collect_text_nodes(
                 and child.tail.strip()
             ):
 
-                result.append(
-                    (
-                        child,
-                        "tail",
-                    )
+                text = child.tail
+
+                blocks.append(
+                    {
+                        "block_index": block_index,
+                        "node_index": node_index,
+                        "node_kind": "tail",
+                        "original_text": text,
+                        "original_hash": text_hash(
+                            text
+                        ),
+                    }
                 )
 
-    return result
+                block_index += 1
 
+            node_index += 1
 
-def get_text(
-    node,
-    kind: str,
-) -> str:
-
-    if kind == "text":
-        return node.text or ""
-
-    return node.tail or ""
-
-
-def set_text(
-    node,
-    kind: str,
-    value: str,
-):
-
-    if kind == "text":
-        node.text = value
-
-    else:
-        node.tail = value
+    return blocks
 
 
 def split_text(
     text: str,
     max_chars: int = 3000,
-) -> List[str]:
-
-    """
-    Разбивает большой текст на части.
-
-    Стараемся резать по абзацам/предложениям,
-    а не посреди слова.
-    """
+):
 
     if len(text) <= max_chars:
         return [text]
 
-    parts = []
-
-    # Сохраняем разделители.
     sentences = re.split(
         r"(?<=[.!?…])\s+",
         text,
     )
 
+    chunks = []
     current = ""
 
     for sentence in sentences:
@@ -156,7 +192,7 @@ def split_text(
         else:
 
             if current:
-                parts.append(
+                chunks.append(
                     current
                 )
 
@@ -167,7 +203,6 @@ def split_text(
             else:
 
                 words = sentence.split()
-
                 current = ""
 
                 for word in words:
@@ -188,179 +223,125 @@ def split_text(
                     else:
 
                         if current:
-                            parts.append(
+                            chunks.append(
                                 current
                             )
 
                         current = word
 
     if current:
-        parts.append(
-            current
-        )
+        chunks.append(current)
 
-    return parts
+    return chunks
 
 
-async def translate_fb2(
+def build_translated_fb2(
     input_path: Path,
     output_path: Path,
-    translator: GoogleTranslator,
-    job_id: str,
-    logger: logging.Logger,
+    translations: list,
 ):
 
-    logger.info(
-        "Opening FB2: %s",
-        input_path,
-    )
-
-    parser = etree.XMLParser(
-        remove_blank_text=False,
-        recover=False,
-        resolve_entities=False,
-    )
-
-    tree = etree.parse(
-        str(input_path),
-        parser,
+    tree = parse_fb2(
+        input_path
     )
 
     root = tree.getroot()
 
-    nodes = collect_text_nodes(
-        root
-    )
+    nodes = []
 
-    total_blocks = len(nodes)
+    node_index = 0
 
-    logger.info(
-        "Found %d translatable text blocks",
-        total_blocks,
-    )
+    for element in root.iter():
 
-    if total_blocks == 0:
+        if should_translate(
+            element
+        ):
 
-        raise ValueError(
-            "No translatable text found."
-        )
-
-    update_job(
-        job_id,
-        total_blocks=total_blocks,
-        completed_blocks=0,
-        current_block=0,
-    )
-
-    for index, (
-        node,
-        kind,
-    ) in enumerate(
-        nodes,
-        start=1,
-    ):
-
-        original_text = get_text(
-            node,
-            kind,
-        )
-
-        logger.info(
-            "Translating block %d/%d "
-            "(%d chars)",
-            index,
-            total_blocks,
-            len(original_text),
-        )
-
-        try:
-
-            chunks = split_text(
-                original_text
+            nodes.append(
+                (
+                    node_index,
+                    element,
+                    "text",
+                )
             )
 
-            logger.debug(
-                "Block %d split into %d chunks",
+        node_index += 1
+
+        for child in element:
+
+            nodes.append(
+                (
+                    node_index,
+                    child,
+                    "tail",
+                )
+            )
+
+            node_index += 1
+
+    node_map = {}
+
+    for index, node, kind in nodes:
+
+        node_map[
+            (
                 index,
-                len(chunks),
-            )
-
-            translated_chunks = []
-
-            for chunk_index, chunk in enumerate(
-                chunks,
-                start=1,
-            ):
-
-                logger.debug(
-                    "Translating chunk %d/%d "
-                    "of block %d",
-                    chunk_index,
-                    len(chunks),
-                    index,
-                )
-
-                translated = (
-                    await translator.translate(
-                        chunk
-                    )
-                )
-
-                translated_chunks.append(
-                    translated
-                )
-
-            translated_text = " ".join(
-                translated_chunks
-            )
-
-            set_text(
-                node,
                 kind,
-                translated_text,
+            )
+        ] = node
+
+    for translation in translations:
+
+        key = (
+            translation["node_index"],
+            translation["node_kind"],
+        )
+
+        node = node_map.get(key)
+
+        if node is None:
+            raise ValueError(
+                "FB2 structure changed "
+                "during translation."
             )
 
-            update_job(
-                job_id,
-                completed_blocks=index,
-                current_block=index,
+        current_text = get_text(
+            node,
+            translation["node_kind"],
+        )
+
+        if (
+            text_hash(current_text)
+            != translation["original_hash"]
+        ):
+
+            raise ValueError(
+                "Original FB2 text changed "
+                f"for node {key}."
             )
 
-            progress = (
-                index / total_blocks
-            ) * 100
+        set_text(
+            node,
+            translation["node_kind"],
+            translation["translated_text"],
+        )
 
-            logger.info(
-                "Completed block %d/%d "
-                "(%.1f%%)",
-                index,
-                total_blocks,
-                progress,
-            )
+    output_path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
 
-        except Exception:
-
-            logger.exception(
-                "Failed to translate block "
-                "%d/%d",
-                index,
-                total_blocks,
-            )
-
-            raise
-
-    logger.info(
-        "Writing translated FB2: %s",
-        output_path,
+    temporary_path = output_path.with_suffix(
+        ".tmp.fb2"
     )
 
     tree.write(
-        str(output_path),
+        str(temporary_path),
         encoding="utf-8",
         xml_declaration=True,
         pretty_print=False,
     )
 
-    logger.info(
-        "FB2 successfully created"
+    temporary_path.replace(
+        output_path
     )

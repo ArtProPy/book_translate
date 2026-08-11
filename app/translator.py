@@ -1,6 +1,5 @@
 import asyncio
 import logging
-from typing import List
 
 import httpx
 
@@ -18,9 +17,10 @@ class GoogleTranslator:
 
     def __init__(
         self,
-        source_language: str = "ru",
-        target_language: str = "en",
-        job_id: str = "",
+        source_language="ru",
+        target_language="en",
+        max_concurrent=2,
+        max_retries=5,
     ):
 
         self.source_language = (
@@ -31,16 +31,20 @@ class GoogleTranslator:
             target_language
         )
 
-        self.job_id = job_id
+        self.max_retries = max_retries
+
+        self.semaphore = asyncio.Semaphore(
+            max_concurrent
+        )
 
         self.logger = logging.getLogger(
-            f"job.{job_id}"
+            "translator"
         )
 
     async def translate(
         self,
         text: str,
-    ) -> str:
+    ):
 
         if not text.strip():
             return text
@@ -59,151 +63,144 @@ class GoogleTranslator:
             ("q", text),
         ]
 
-        for attempt in range(3):
+        async with self.semaphore:
 
-            try:
+            for attempt in range(
+                1,
+                self.max_retries + 1,
+            ):
 
-                self.logger.debug(
-                    "Sending translation request "
-                    "(%d chars)",
-                    len(text),
-                )
+                try:
 
-                async with httpx.AsyncClient(
-                    timeout=60,
-                    follow_redirects=True,
-                ) as client:
-
-                    response = await client.get(
-                        self.URL,
-                        params=params,
+                    self.logger.debug(
+                        "Translation request "
+                        "attempt=%s chars=%s",
+                        attempt,
+                        len(text),
                     )
 
-                if response.status_code == 429:
+                    async with (
+                        httpx.AsyncClient(
+                            timeout=60,
+                            follow_redirects=True,
+                        )
+                    ) as client:
 
-                    self.logger.warning(
-                        "Rate limit received"
-                    )
-
-                    if attempt < 2:
-
-                        delay = 2 ** (
-                            attempt + 1
+                        response = (
+                            await client.get(
+                                self.URL,
+                                params=params,
+                            )
                         )
 
-                        self.logger.info(
-                            "Retrying in %s seconds",
-                            delay,
-                        )
-
-                        await asyncio.sleep(
-                            delay
-                        )
-
-                        continue
-
-                    raise TranslationError(
-                        "Google Translate "
-                        "rate limit exceeded."
-                    )
-
-                response.raise_for_status()
-
-                data = response.json()
-
-                if (
-                    not data
-                    or not data[0]
-                ):
-
-                    raise TranslationError(
-                        "Empty translation response."
-                    )
-
-                translated_parts = []
-
-                for item in data[0]:
-
-                    if (
-                        item
-                        and len(item) > 0
-                        and item[0]
+                    if response.status_code in (
+                        429,
+                        500,
+                        502,
+                        503,
+                        504,
                     ):
 
-                        translated_parts.append(
-                            item[0]
+                        if (
+                            attempt
+                            < self.max_retries
+                        ):
+
+                            delay = min(
+                                60,
+                                2 ** (
+                                    attempt - 1
+                                ),
+                            )
+
+                            self.logger.warning(
+                                "HTTP %s. "
+                                "Retry in %ss",
+                                response.status_code,
+                                delay,
+                            )
+
+                            await asyncio.sleep(
+                                delay
+                            )
+
+                            continue
+
+                        raise TranslationError(
+                            f"HTTP {response.status_code}"
                         )
 
-                translated = "".join(
-                    translated_parts
-                )
+                    response.raise_for_status()
 
-                if not translated:
+                    data = response.json()
 
-                    raise TranslationError(
-                        "Empty translation result."
+                    if (
+                        not data
+                        or not data[0]
+                    ):
+
+                        raise TranslationError(
+                            "Empty response"
+                        )
+
+                    result = []
+
+                    for item in data[0]:
+
+                        if (
+                            item
+                            and len(item) > 0
+                            and item[0]
+                        ):
+
+                            result.append(
+                                item[0]
+                            )
+
+                    translated = "".join(
+                        result
                     )
 
-                self.logger.debug(
-                    "Translation received "
-                    "(%d chars)",
-                    len(translated),
-                )
+                    if not translated:
 
-                return translated
+                        raise TranslationError(
+                            "Empty translation"
+                        )
 
-            except httpx.HTTPError as exc:
+                    return translated
 
-                self.logger.warning(
-                    "HTTP error: %s",
-                    exc,
-                )
+                except (
+                    httpx.HTTPError,
+                    TranslationError,
+                ) as exc:
 
-                if attempt < 2:
+                    if (
+                        attempt
+                        >= self.max_retries
+                    ):
 
-                    delay = 2 ** (
-                        attempt + 1
+                        raise TranslationError(
+                            str(exc)
+                        ) from exc
+
+                    delay = min(
+                        60,
+                        2 ** (
+                            attempt - 1
+                        ),
+                    )
+
+                    self.logger.warning(
+                        "Translation error: %s. "
+                        "Retry in %ss",
+                        exc,
+                        delay,
                     )
 
                     await asyncio.sleep(
                         delay
                     )
 
-                    continue
-
-                raise TranslationError(
-                    str(exc)
-                ) from exc
-
         raise TranslationError(
-            "Translation failed."
+            "Translation failed"
         )
-
-    async def translate_batch(
-        self,
-        texts: List[str],
-    ) -> List[str]:
-
-        results = []
-
-        for index, text in enumerate(
-            texts,
-            start=1,
-        ):
-
-            self.logger.debug(
-                "Batch item %d/%d",
-                index,
-                len(texts),
-            )
-
-            result = await self.translate(
-                text
-            )
-
-            results.append(result)
-
-            # Небольшая пауза между запросами.
-            await asyncio.sleep(0.15)
-
-        return results

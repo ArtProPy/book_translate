@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1"
+    >
+
+    <title>
+        История переводов
+    </title>
+
+    <style>
+
+        body {
+            margin: 0;
+
+            background: #f3f4f6;
+
+            font-family:
+                Arial,
+                sans-serif;
+        }
+
+        .container {
+            max-width: 1000px;
+
+            margin: 40px auto;
+
+            padding: 20px;
+        }
+
+        h1 {
+            margin-bottom: 25px;
+        }
+
+        .back {
+            color: #2563eb;
+
+            text-decoration: none;
+        }
+
+        .job {
+            background: white;
+
+            border-radius: 12px;
+
+            padding: 20px;
+
+            margin-top: 15px;
+
+            box-shadow:
+                0 2px 10px
+                rgba(
+                    0,
+                    0,
+                    0,
+                    .08
+                );
+        }
+
+        .filename {
+            font-size: 18px;
+
+            font-weight: bold;
+        }
+
+        .status {
+            margin-top: 8px;
+
+            color: #6b7280;
+        }
+
+        .progress {
+            height: 10px;
+
+            margin-top: 12px;
+
+            background: #e5e7eb;
+
+            border-radius: 10px;
+
+            overflow: hidden;
+        }
+
+        .bar {
+            height: 100%;
+
+            background: #2563eb;
+        }
+
+        .download {
+            display: inline-block;
+
+            margin-top: 12px;
+
+            padding: 8px 15px;
+
+            background: #16a34a;
+
+            color: white;
+
+            border-radius: 8px;
+
+            text-decoration: none;
+        }
+
+        .empty {
+            background: white;
+
+            padding: 30px;
+
+            border-radius: 12px;
+
+            text-align: center;
+
+            color: #6b7280;
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+<div class="container">
+
+    <a
+        class="back"
+        href="/"
+    >
+        ← Новый перевод
+    </a>
+
+
+    <h1>
+        История переводов
+    </h1>
+
+
+    <div id="history">
+    </div>
+
+</div>
+
+
+<script>
+
+async function loadHistory() {
+
+    const container =
+        document.getElementById(
+            "history"
+        );
+
+
+    try {
+
+        const response =
+            await fetch(
+                "/api/history"
+            );
+
+
+        const jobs =
+            await response.json();
+
+
+        if (!jobs.length) {
+
+            container.innerHTML =
+                `
+                <div class="empty">
+                    Переводов пока нет.
+                </div>
+                `;
+
+            return;
+        }
+
+
+        container.innerHTML =
+            jobs.map(
+                job => {
+
+                    let action = "";
+
+                    if (
+                        job.status ===
+                        "completed"
+                    ) {
+
+                        action =
+                            `
+                            <a
+                                class="download"
+                                href="${
+                                    job.download_url
+                                }"
+                            >
+                                Скачать FB2
+                            </a>
+                            `;
+
+                    }
+
+
+                    return `
+                        <div class="job">
+
+                            <div class="filename">
+                                ${escapeHtml(
+                                    job.filename
+                                )}
+                            </div>
+
+                            <div class="status">
+                                Статус:
+                                ${statusText(
+                                    job.status
+                                )}
+
+                                <br>
+
+                                Прогресс:
+                                ${job.progress}%
+
+                                <br>
+
+                                Создан:
+                                ${formatDate(
+                                    job.created_at
+                                )}
+                            </div>
+
+                            <div class="progress">
+
+                                <div
+                                    class="bar"
+                                    style="
+                                        width:
+                                        ${job.progress}%
+                                    "
+                                ></div>
+
+                            </div>
+
+                            ${action}
+
+                        </div>
+                    `;
+
+                }
+            ).join("");
+
+    } catch (error) {
+
+        container.innerHTML =
+            `
+            <div class="empty">
+                Не удалось загрузить историю.
+            </div>
+            `;
+
+    }
+
+}
+
+
+function statusText(
+    status
+) {
+
+    const statuses = {
+
+        queued:
+            "в очереди",
+
+        processing:
+            "переводится",
+
+        paused:
+            "остановлен",
+
+        completed:
+            "завершён",
+
+        failed:
+            "ошибка"
+
+    };
+
+    return (
+        statuses[status]
+        || status
+    );
+
+}
+
+
+function formatDate(
+    value
+) {
+
+    return new Date(
+        value
+    ).toLocaleString(
+        "ru-RU"
+    );
+
+}
+
+
+function escapeHtml(
+    text
+) {
+
+    const div =
+        document.createElement(
+            "div"
+        );
+
+    div.textContent =
+        text;
+
+    return div.innerHTML;
+
+}
+
+
+loadHistory();
+
+
+setInterval(
+    loadHistory,
+    3000
+);
+
+</script>
+
+</body>
+
+</html>
