@@ -1,347 +1,251 @@
 <!DOCTYPE html>
+
 <html lang="ru">
 
 <head>
 
-    <meta charset="UTF-8">
+<meta charset="UTF-8">
 
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1"
-    >
+<meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+>
 
-    <title>
-        История переводов
-    </title>
+<title>История переводов</title>
 
-    <style>
+<style>
 
-        body {
-            margin: 0;
+    * {
+        box-sizing: border-box;
+    }
 
-            background: #f3f4f6;
+    body {
+        margin: 0;
 
-            font-family:
-                Arial,
-                sans-serif;
-        }
+        min-height: 100vh;
+
+        background: #f3f4f6;
+
+        font-family:
+            Arial,
+            sans-serif;
+    }
+
+    .container {
+        max-width: 1000px;
+
+        margin: 40px auto;
+
+        padding: 20px;
+    }
+
+    h1 {
+        margin: 20px 0 25px;
+    }
+
+    .back {
+        color: #2563eb;
+
+        text-decoration: none;
+    }
+
+    .job {
+        background: white;
+
+        border-radius: 12px;
+
+        padding: 20px;
+
+        margin-bottom: 15px;
+
+        box-shadow:
+            0 2px 10px
+            rgba(
+                0,
+                0,
+                0,
+                0.08
+            );
+    }
+
+    .filename {
+        font-size: 18px;
+
+        font-weight: bold;
+
+        word-break: break-word;
+    }
+
+    .status {
+        margin-top: 10px;
+
+        color: #6b7280;
+
+        line-height: 1.6;
+    }
+
+    .status.completed {
+        color: #16a34a;
+    }
+
+    .status.failed {
+        color: #dc2626;
+    }
+
+    .progress {
+        width: 100%;
+
+        height: 10px;
+
+        margin-top: 12px;
+
+        background: #e5e7eb;
+
+        border-radius: 10px;
+
+        overflow: hidden;
+    }
+
+    .bar {
+        height: 100%;
+
+        background: #2563eb;
+
+        transition:
+            width 0.3s ease;
+    }
+
+    .buttons {
+        display: flex;
+
+        gap: 10px;
+
+        margin-top: 15px;
+    }
+
+    button,
+    .download {
+        border: none;
+
+        border-radius: 8px;
+
+        padding: 10px 15px;
+
+        font-size: 14px;
+
+        cursor: pointer;
+
+        text-decoration: none;
+
+        text-align: center;
+
+        color: white;
+    }
+
+    .pause {
+        background: #f59e0b;
+    }
+
+    .pause:hover {
+        background: #d97706;
+    }
+
+    .resume {
+        background: #16a34a;
+    }
+
+    .resume:hover {
+        background: #15803d;
+    }
+
+    .download {
+        display: inline-block;
+
+        margin-top: 15px;
+
+        background: #2563eb;
+    }
+
+    .download:hover {
+        background: #1d4ed8;
+    }
+
+    .empty {
+        background: white;
+
+        padding: 30px;
+
+        border-radius: 12px;
+
+        text-align: center;
+
+        color: #6b7280;
+    }
+
+    .error-box {
+        background: #fee2e2;
+
+        color: #991b1b;
+
+        padding: 15px;
+
+        border-radius: 10px;
+
+        margin-top: 15px;
+
+        white-space: pre-wrap;
+    }
+
+    @media (max-width: 600px) {
 
         .container {
-            max-width: 1000px;
+            margin: 20px auto;
 
-            margin: 40px auto;
-
-            padding: 20px;
+            padding: 15px;
         }
 
-        h1 {
-            margin-bottom: 25px;
+        .buttons {
+            flex-direction: column;
         }
 
-        .back {
-            color: #2563eb;
-
-            text-decoration: none;
-        }
-
-        .job {
-            background: white;
-
-            border-radius: 12px;
-
-            padding: 20px;
-
-            margin-top: 15px;
-
-            box-shadow:
-                0 2px 10px
-                rgba(
-                    0,
-                    0,
-                    0,
-                    .08
-                );
-        }
-
-        .filename {
-            font-size: 18px;
-
-            font-weight: bold;
-        }
-
-        .status {
-            margin-top: 8px;
-
-            color: #6b7280;
-        }
-
-        .progress {
-            height: 10px;
-
-            margin-top: 12px;
-
-            background: #e5e7eb;
-
-            border-radius: 10px;
-
-            overflow: hidden;
-        }
-
-        .bar {
-            height: 100%;
-
-            background: #2563eb;
-        }
-
+        button,
         .download {
-            display: inline-block;
-
-            margin-top: 12px;
-
-            padding: 8px 15px;
-
-            background: #16a34a;
-
-            color: white;
-
-            border-radius: 8px;
-
-            text-decoration: none;
+            width: 100%;
         }
 
-        .empty {
-            background: white;
+    }
 
-            padding: 30px;
+</style>
 
-            border-radius: 12px;
-
-            text-align: center;
-
-            color: #6b7280;
-        }
-
-    </style>
 
 </head>
-
 
 <body>
 
 <div class="container">
 
-    <a
-        class="back"
-        href="/"
-    >
-        ← Новый перевод
-    </a>
+
+<a
+    class="back"
+    href="/"
+>
+    ← Новый перевод
+</a>
 
 
-    <h1>
-        История переводов
-    </h1>
+<h1>
+    История переводов
+</h1>
 
 
-    <div id="history">
-    </div>
-
+<div id="history">
+    Загрузка...
 </div>
 
 
-<script>
+</div>
 
-async function loadHistory() {
-
-    const container =
-        document.getElementById(
-            "history"
-        );
-
-
-    try {
-
-        const response =
-            await fetch(
-                "/api/history"
-            );
-
-
-        const jobs =
-            await response.json();
-
-
-        if (!jobs.length) {
-
-            container.innerHTML =
-                `
-                <div class="empty">
-                    Переводов пока нет.
-                </div>
-                `;
-
-            return;
-        }
-
-
-        container.innerHTML =
-            jobs.map(
-                job => {
-
-                    let action = "";
-
-                    if (
-                        job.status ===
-                        "completed"
-                    ) {
-
-                        action =
-                            `
-                            <a
-                                class="download"
-                                href="${
-                                    job.download_url
-                                }"
-                            >
-                                Скачать FB2
-                            </a>
-                            `;
-
-                    }
-
-
-                    return `
-                        <div class="job">
-
-                            <div class="filename">
-                                ${escapeHtml(
-                                    job.filename
-                                )}
-                            </div>
-
-                            <div class="status">
-                                Статус:
-                                ${statusText(
-                                    job.status
-                                )}
-
-                                <br>
-
-                                Прогресс:
-                                ${job.progress}%
-
-                                <br>
-
-                                Создан:
-                                ${formatDate(
-                                    job.created_at
-                                )}
-                            </div>
-
-                            <div class="progress">
-
-                                <div
-                                    class="bar"
-                                    style="
-                                        width:
-                                        ${job.progress}%
-                                    "
-                                ></div>
-
-                            </div>
-
-                            ${action}
-
-                        </div>
-                    `;
-
-                }
-            ).join("");
-
-    } catch (error) {
-
-        container.innerHTML =
-            `
-            <div class="empty">
-                Не удалось загрузить историю.
-            </div>
-            `;
-
-    }
-
-}
-
-
-function statusText(
-    status
-) {
-
-    const statuses = {
-
-        queued:
-            "в очереди",
-
-        processing:
-            "переводится",
-
-        paused:
-            "остановлен",
-
-        completed:
-            "завершён",
-
-        failed:
-            "ошибка"
-
-    };
-
-    return (
-        statuses[status]
-        || status
-    );
-
-}
-
-
-function formatDate(
-    value
-) {
-
-    return new Date(
-        value
-    ).toLocaleString(
-        "ru-RU"
-    );
-
-}
-
-
-function escapeHtml(
-    text
-) {
-
-    const div =
-        document.createElement(
-            "div"
-        );
-
-    div.textContent =
-        text;
-
-    return div.innerHTML;
-
-}
-
-
-loadHistory();
-
-
-setInterval(
-    loadHistory,
-    3000
-);
-
-</script>
+<script> const ETA_STORAGE_PREFIX = "fb2_translation_eta_"; /* * Загружает историю. */ async function loadHistory() { const container = document.getElementById( "history" ); try { const response = await fetch( "/api/history", { cache: "no-store" } ); if (!response.ok) { throw new Error( `HTTP ${response.status}` ); } const jobs = await response.json(); console.log( "History:", jobs ); if ( !Array.isArray(jobs) || jobs.length === 0 ) { container.innerHTML = ` <div class="empty"> Переводов пока нет. </div> `; return; } container.innerHTML = jobs .map( createJob ) .join(""); } catch (error) { console.error( "History error:", error ); container.innerHTML = ` <div class="error-box"> Не удалось загрузить историю. <br><br> ${escapeHtml( error.message )} </div> `; } } /* * Создаёт карточку перевода. */ function createJob( job ) { const progress = Math.max( 0, Math.min( 100, Number( job.progress ) || 0 ) ); const total = Number( job.total_blocks ) || 0; const completed = Number( job.completed_blocks ) || 0; /* * Рассчитываем ETA. */ const eta = calculateETA( job ); let buttons = ""; /* * Перевод выполняется. */ if ( job.status === "processing" ) { buttons = ` <div class="buttons"> <button class="pause" onclick=" pauseJob('${job.id}') " > Остановить </button> </div> `; } /* * Задача находится в очереди. */ else if ( job.status === "queued" ) { buttons = ` <div class="buttons"> <button class="pause" onclick=" pauseJob('${job.id}') " > Остановить </button> </div> `; } /* * Перевод остановлен. */ else if ( job.status === "paused" ) { buttons = ` <div class="buttons"> <button class="resume" onclick=" resumeJob('${job.id}') " > Продолжить </button> </div> `; } /* * Кнопка скачивания. */ let download = ""; if ( job.status === "completed" && job.download_url ) { download = ` <a class="download" href="${escapeAttribute( job.download_url )}" > Скачать FB2 </a> `; } /* * Цвет статуса. */ let statusClass = ""; if ( job.status === "completed" ) { statusClass = "completed"; } if ( job.status === "failed" ) { statusClass = "failed"; } /* * Информация о времени. */ let timeInfo = ""; if ( job.status === "processing" ) { if (eta !== null) { timeInfo = ` <br> Осталось примерно: <strong> ${formatDuration( eta )} </strong> `; } else { timeInfo = ` <br> Оценка времени: рассчитывается... `; } } if ( job.status === "queued" ) { timeInfo = ` <br> Оценка времени: ожидание начала перевода `; } if ( job.status === "paused" ) { timeInfo = ` <br> Оценка времени: остановлено `; } if ( job.status === "completed" ) { timeInfo = ` <br> Перевод завершён. `; } return ` <div class="job"> <div class="filename"> ${escapeHtml( job.filename )} </div> <div class="status ${statusClass}" > Статус: ${statusText( job.status )} <br> Прогресс: ${progress}% <br> Обработано: ${completed} из ${total} блоков ${timeInfo} <br> Создано: ${formatDate( job.created_at )} </div> <div class="progress"> <div class="bar" style=" width: ${progress}%; " ></div> </div> ${buttons} ${download} </div> `; } /* * Рассчитывает оставшееся время. * * Данные сохраняются в localStorage, * поэтому оценка не сбрасывается * при обновлении страницы. */ function calculateETA( job ) { if ( job.status !== "processing" ) { return null; } const total = Number( job.total_blocks ) || 0; const completed = Number( job.completed_blocks ) || 0; const remaining = total - completed; if ( total <= 0 || remaining <= 0 ) { return 0; } const storageKey = ETA_STORAGE_PREFIX + job.id; const now = Date.now(); let data = null; try { data = JSON.parse( localStorage.getItem( storageKey ) ); } catch (error) { data = null; } /* * Первая запись. */ if (!data) { data = { lastTime: now, lastCompleted: completed, activeSeconds: 0, status: job.status }; localStorage.setItem( storageKey, JSON.stringify( data ) ); return null; } /* * Сколько времени прошло * с прошлого измерения. */ const elapsed = Math.max( 0, (now - data.lastTime) / 1000 ); /* * Если предыдущий статус был * processing — считаем это * активным временем перевода. */ if ( data.status === "processing" ) { data.activeSeconds += elapsed; } const blocksDone = completed - data.lastCompleted; /* * Обновляем состояние. */ data.lastTime = now; data.lastCompleted = completed; data.status = job.status; localStorage.setItem( storageKey, JSON.stringify( data ) ); /* * Пока прошло слишком мало времени, * точной оценки нет. */ if ( data.activeSeconds < 5 ) { return null; } /* * Скорость переводим в блоках/сек. * * Используем среднюю скорость * с момента начала наблюдения. */ const rate = completed / data.activeSeconds; if ( !Number.isFinite(rate) || rate <= 0 ) { return null; } return remaining / rate; } /* * Форматирует секунды: * * 45 сек * 4 мин 12 сек * 1 ч 25 мин * 2 ч 10 мин */ function formatDuration( seconds ) { seconds = Math.max( 0, Math.round( seconds ) ); if ( seconds < 60 ) { return ( seconds + " сек" ); } const minutes = Math.floor( seconds / 60 ); const remainingSeconds = seconds % 60; if ( minutes < 60 ) { if ( remainingSeconds === 0 ) { return ( minutes + " мин" ); } return ( minutes + " мин " + remainingSeconds + " сек" ); } const hours = Math.floor( minutes / 60 ); const remainingMinutes = minutes % 60; if ( remainingMinutes === 0 ) { return ( hours + " ч" ); } return ( hours + " ч " + remainingMinutes + " мин" ); } /* * Остановить перевод. */ async function pauseJob( jobId ) { try { const response = await fetch( `/jobs/${jobId}/pause`, { method: "POST" } ); const data = await response.json(); if (!response.ok) { throw new Error( data.detail || "Не удалось остановить перевод." ); } await loadHistory(); } catch (error) { console.error( error ); alert( error.message ); } } /* * Продолжить перевод. */ async function resumeJob( jobId ) { try { const response = await fetch( `/jobs/${jobId}/resume`, { method: "POST" } ); const data = await response.json(); if (!response.ok) { throw new Error( data.detail || "Не удалось продолжить перевод." ); } await loadHistory(); } catch (error) { console.error( error ); alert( error.message ); } } /* * Человекочитаемый статус. */ function statusText( status ) { const statuses = { queued: "в очереди", processing: "переводится", paused: "остановлен", completed: "завершён", failed: "ошибка" }; return ( statuses[status] || status || "неизвестно" ); } /* * Формат даты. */ function formatDate( value ) { if (!value) { return "—"; } const date = new Date(value); if ( Number.isNaN( date.getTime() ) ) { return "—"; } return date.toLocaleString( "ru-RU" ); } /* * Защита HTML. */ function escapeHtml( text ) { const div = document.createElement( "div" ); div.textContent = text ?? ""; return div.innerHTML; } /* * Защита HTML-атрибута. */ function escapeAttribute( text ) { return String( text ?? "" ) .replace( /&/g, "&amp;" ) .replace( /"/g, "&quot;" ) .replace( /'/g, "&#039;" ) .replace( /</g, "&lt;" ) .replace( />/g, "&gt;" ); } /* * Первая загрузка. */ loadHistory(); /* * Обновляем историю каждые 3 секунды. */ setInterval( loadHistory, 3000 ); </script>
 
 </body>
 

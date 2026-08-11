@@ -14,7 +14,7 @@ BASE_DIR = (
 
 
 LOG_DIR = (
-    BASE_DIR / "logs"
+    BASE_DIR / 'logs'
 )
 
 LOG_DIR.mkdir(
@@ -27,7 +27,7 @@ def get_job_logger(
 ) -> logging.Logger:
 
     logger_name = (
-        f"job.{job_id}"
+        f'job.{job_id}'
     )
 
     logger = logging.getLogger(
@@ -42,21 +42,21 @@ def get_job_logger(
         return logger
 
     formatter = logging.Formatter(
-        "%(asctime)s | "
-        "%(levelname)s | "
-        "%(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
+        '%(asctime)s | '
+        '%(levelname)s | '
+        '%(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S',
     )
 
     log_file = (
         LOG_DIR
-        / f"{job_id}.log"
+        / f'{job_id}.log'
     )
 
     file_handler = (
         logging.FileHandler(
             log_file,
-            encoding="utf-8",
+            encoding='utf-8',
         )
     )
 
@@ -94,19 +94,19 @@ async def run_translation_job(
     )
 
     logger.info(
-        "Starting translation job"
+        'Starting translation job'
     )
 
     update_job(
         job_id,
-        status="processing",
+        status='processing',
     )
 
     try:
 
         translator = GoogleTranslator(
-            source_language="ru",
-            target_language="en",
+            source_language='ru',
+            target_language='en',
             job_id=job_id,
         )
 
@@ -124,23 +124,23 @@ async def run_translation_job(
 
         update_job(
             job_id,
-            status="completed",
+            status='completed',
         )
 
         logger.info(
-            "Translation completed successfully"
+            'Translation completed successfully'
         )
 
     except Exception as exc:
 
         logger.exception(
-            "Translation failed: %s",
+            'Translation failed: %s',
             exc,
         )
 
         update_job(
             job_id,
-            status="failed",
+            status='failed',
             error=str(exc),
         )
 
@@ -157,12 +157,12 @@ async def run_translation_job(
                 input_file.unlink()
 
                 logger.info(
-                    "Temporary input file removed"
+                    'Temporary input file removed'
                 )
 
             except Exception:
 
                 logger.exception(
-                    "Could not remove "
-                    "temporary input file"
+                    'Could not remove '
+                    'temporary input file'
                 )

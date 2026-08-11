@@ -4,19 +4,20 @@ from pathlib import Path
 
 from app.database import (
     claim_next_block,
-    count_pending_blocks,
     fail_block,
     get_job,
     get_next_pending_job,
     get_completed_translations,
     save_translated_block,
     update_job,
+    get_connection,
 )
 
 from app.fb2 import (
     build_translated_fb2,
     split_text,
 )
+from app.setting import MAX_CONCURRENT_REQUESTS, WORKER_COUNT
 
 from app.translator import (
     GoogleTranslator,
@@ -25,12 +26,8 @@ from app.translator import (
 
 
 logger = logging.getLogger(
-    "worker"
+    'worker'
 )
-
-
-WORKER_COUNT = 3
-MAX_CONCURRENT_REQUESTS = 2
 
 
 class TranslationWorker:
@@ -45,8 +42,8 @@ class TranslationWorker:
 
         self.translator = (
             GoogleTranslator(
-                source_language="ru",
-                target_language="en",
+                source_language='ru',
+                target_language='en',
                 max_concurrent=(
                     MAX_CONCURRENT_REQUESTS
                 ),
@@ -57,14 +54,13 @@ class TranslationWorker:
     async def start(self):
 
         logger.info(
-            "Starting %d translation workers",
+            'Starting %d translation workers',
             WORKER_COUNT,
         )
 
         for index in range(
             WORKER_COUNT
         ):
-
             task = asyncio.create_task(
                 self.worker_loop(
                     index + 1
@@ -73,10 +69,14 @@ class TranslationWorker:
 
             self.workers.append(task)
 
+        # Даем event loop возможность
+        # запустить созданные задачи.
+        await asyncio.sleep(0)
+
     async def stop(self):
 
         logger.info(
-            "Stopping translation workers"
+            'Stopping translation workers'
         )
 
         self.stop_event.set()
@@ -94,7 +94,7 @@ class TranslationWorker:
     ):
 
         logger.info(
-            "Worker %s started",
+            'Worker %s started',
             worker_id,
         )
 
@@ -126,8 +126,8 @@ class TranslationWorker:
             except Exception:
 
                 logger.exception(
-                    "Worker %s crashed "
-                    "inside loop",
+                    'Worker %s crashed '
+                    'inside loop',
                     worker_id,
                 )
 
@@ -136,7 +136,7 @@ class TranslationWorker:
                 )
 
         logger.info(
-            "Worker %s stopped",
+            'Worker %s stopped',
             worker_id,
         )
 
@@ -145,11 +145,10 @@ class TranslationWorker:
         job,
         worker_id,
     ):
-
-        job_id = job["id"]
+        job_id = job['id']
 
         logger.info(
-            "Worker %s processing job %s",
+            'Worker %s processing job %s',
             worker_id,
             job_id,
         )
@@ -163,45 +162,99 @@ class TranslationWorker:
             if current_job is None:
                 return
 
-            if current_job["status"] == "paused":
-
+            if current_job['status'] == 'paused':
                 logger.info(
-                    "Job %s paused",
+                    'Job %s paused',
                     job_id,
                 )
 
                 return
 
-            if current_job["status"] in (
-                "completed",
-                "failed",
+            if current_job['status'] in (
+                'completed',
+                'failed',
             ):
-
                 return
 
             block = claim_next_block(
                 job_id
             )
 
-            if block is None:
-
-                pending = (
-                    count_pending_blocks(
-                        job_id
-                    )
+            if block is not None:
+                await self.process_block(
+                    job_id,
+                    block,
                 )
 
-                if pending == 0:
+                continue
 
-                    await self.finish_job(
-                        current_job
-                    )
+            # pending блока нет.
+            #
+            # Но это ещё НЕ означает,
+            # что перевод завершён.
+
+            pending = count_blocks_by_status(
+                job_id,
+                'pending',
+            )
+
+            processing = count_blocks_by_status(
+                job_id,
+                'processing',
+            )
+
+            completed = count_blocks_by_status(
+                job_id,
+                'completed',
+            )
+
+            logger.debug(
+                'Job %s: pending=%s '
+                'processing=%s '
+                'completed=%s',
+                job_id,
+                pending,
+                processing,
+                completed,
+            )
+
+            # Если есть активные блоки —
+            # другой worker сейчас работает.
+            if processing > 0:
+                await asyncio.sleep(
+                    0.2
+                )
+
+                continue
+
+            # Если всё завершено —
+            # действительно собираем FB2.
+            if (
+                pending == 0
+                and processing == 0
+                and completed
+                == current_job['total_blocks']
+            ):
+                await self.finish_job(
+                    current_job
+                )
 
                 return
 
-            await self.process_block(
+            # Нестандартная ситуация.
+            logger.warning(
+                'Job %s has inconsistent state: '
+                'pending=%s processing=%s '
+                'completed=%s total=%s',
                 job_id,
-                block,
+                pending,
+                processing,
+                completed,
+                current_job['total_blocks'],
+            )
+
+            await asyncio.sleep(
+                1
             )
 
     async def process_block(
@@ -210,14 +263,14 @@ class TranslationWorker:
         block,
     ):
 
-        block_id = block["id"]
+        block_id = block['id']
 
         block_index = (
-            block["block_index"]
+            block['block_index']
         )
 
         logger.info(
-            "Job %s: block %s started",
+            'Job %s: block %s started',
             job_id,
             block_index,
         )
@@ -225,7 +278,7 @@ class TranslationWorker:
         try:
 
             chunks = split_text(
-                block["original_text"]
+                block['original_text']
             )
 
             translated_chunks = []
@@ -236,8 +289,8 @@ class TranslationWorker:
             ):
 
                 logger.debug(
-                    "Job %s block %s "
-                    "chunk %s/%s",
+                    'Job %s block %s '
+                    'chunk %s/%s',
                     job_id,
                     block_index,
                     chunk_index,
@@ -254,7 +307,7 @@ class TranslationWorker:
                     translated
                 )
 
-            translated_text = " ".join(
+            translated_text = ' '.join(
                 translated_chunks
             )
 
@@ -281,22 +334,22 @@ class TranslationWorker:
 
                 progress = 0
 
-                if job["total_blocks"]:
+                if job['total_blocks']:
 
                     progress = round(
                         job[
-                            "completed_blocks"
+                            'completed_blocks'
                         ]
                         / job[
-                            "total_blocks"
+                            'total_blocks'
                         ]
                         * 100,
                         2,
                     )
 
                 logger.info(
-                    "Job %s: block %s completed "
-                    "(%s%%)",
+                    'Job %s: block %s completed '
+                    '(%s%%)',
                     job_id,
                     block_index,
                     progress,
@@ -305,7 +358,7 @@ class TranslationWorker:
         except Exception as exc:
 
             logger.exception(
-                "Job %s: block %s failed",
+                'Job %s: block %s failed',
                 job_id,
                 block_index,
             )
@@ -324,10 +377,10 @@ class TranslationWorker:
         job,
     ):
 
-        job_id = job["id"]
+        job_id = job['id']
 
         logger.info(
-            "Job %s: building final FB2",
+            'Job %s: building final FB2',
             job_id,
         )
 
@@ -338,14 +391,14 @@ class TranslationWorker:
         )
 
         if len(translations) != (
-            job["total_blocks"]
+            job['total_blocks']
         ):
 
             logger.warning(
-                "Job %s: expected %s "
-                "translations, got %s",
+                'Job %s: expected %s '
+                'translations, got %s',
                 job_id,
-                job["total_blocks"],
+                job['total_blocks'],
                 len(translations),
             )
 
@@ -355,37 +408,60 @@ class TranslationWorker:
 
             build_translated_fb2(
                 input_path=Path(
-                    job["input_path"]
+                    job['input_path']
                 ),
                 output_path=Path(
-                    job["output_path"]
+                    job['output_path']
                 ),
                 translations=translations,
             )
 
             update_job(
                 job_id,
-                status="completed",
+                status='completed',
                 completed_blocks=(
-                    job["total_blocks"]
+                    job['total_blocks']
                 ),
             )
 
             logger.info(
-                "Job %s completed: %s",
+                'Job %s completed: %s',
                 job_id,
-                job["output_path"],
+                job['output_path'],
             )
 
         except Exception as exc:
 
             logger.exception(
-                "Job %s: final FB2 build failed",
+                'Job %s: final FB2 build failed',
                 job_id,
             )
 
             update_job(
                 job_id,
-                status="failed",
+                status='failed',
                 error=str(exc),
             )
+
+def count_blocks_by_status(
+    job_id: str,
+    status: str,
+):
+    connection = get_connection()
+
+    row = connection.execute(
+        """
+        SELECT COUNT(*) AS count
+        FROM blocks
+        WHERE job_id = ?
+          AND status = ?
+        """,
+        (
+            job_id,
+            status,
+        ),
+    ).fetchone()
+
+    connection.close()
+
+    return row['count']

@@ -11,14 +11,14 @@ class TranslationError(Exception):
 class GoogleTranslator:
 
     URL = (
-        "https://translate.googleapis.com/"
-        "translate_a/single"
+        'https://translate.googleapis.com/'
+        'translate_a/single'
     )
 
     def __init__(
         self,
-        source_language="ru",
-        target_language="en",
+        source_language='ru',
+        target_language='en',
         max_concurrent=2,
         max_retries=5,
     ):
@@ -38,7 +38,7 @@ class GoogleTranslator:
         )
 
         self.logger = logging.getLogger(
-            "translator"
+            'translator'
         )
 
     async def translate(
@@ -50,17 +50,17 @@ class GoogleTranslator:
             return text
 
         params = [
-            ("client", "gtx"),
+            ('client', 'gtx'),
             (
-                "sl",
+                'sl',
                 self.source_language,
             ),
             (
-                "tl",
+                'tl',
                 self.target_language,
             ),
-            ("dt", "t"),
-            ("q", text),
+            ('dt', 't'),
+            ('q', text),
         ]
 
         async with self.semaphore:
@@ -73,8 +73,8 @@ class GoogleTranslator:
                 try:
 
                     self.logger.debug(
-                        "Translation request "
-                        "attempt=%s chars=%s",
+                        'Translation request '
+                        'attempt=%s chars=%s',
                         attempt,
                         len(text),
                     )
@@ -114,8 +114,8 @@ class GoogleTranslator:
                             )
 
                             self.logger.warning(
-                                "HTTP %s. "
-                                "Retry in %ss",
+                                'HTTP %s. '
+                                'Retry in %ss',
                                 response.status_code,
                                 delay,
                             )
@@ -127,7 +127,7 @@ class GoogleTranslator:
                             continue
 
                         raise TranslationError(
-                            f"HTTP {response.status_code}"
+                            f'HTTP {response.status_code}'
                         )
 
                     response.raise_for_status()
@@ -140,7 +140,7 @@ class GoogleTranslator:
                     ):
 
                         raise TranslationError(
-                            "Empty response"
+                            'Empty response'
                         )
 
                     result = []
@@ -164,7 +164,7 @@ class GoogleTranslator:
                     if not translated:
 
                         raise TranslationError(
-                            "Empty translation"
+                            'Empty translation'
                         )
 
                     return translated
@@ -191,8 +191,8 @@ class GoogleTranslator:
                     )
 
                     self.logger.warning(
-                        "Translation error: %s. "
-                        "Retry in %ss",
+                        'Translation error: %s. '
+                        'Retry in %ss',
                         exc,
                         delay,
                     )
@@ -202,5 +202,6 @@ class GoogleTranslator:
                     )
 
         raise TranslationError(
-            "Translation failed"
+            'Translation failed'
         )
+    

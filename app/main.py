@@ -43,19 +43,19 @@ BASE_DIR = (
 )
 
 UPLOAD_DIR = (
-    BASE_DIR / "uploads"
+    BASE_DIR / 'uploads'
 )
 
 OUTPUT_DIR = (
-    BASE_DIR / "output"
+    BASE_DIR / 'output'
 )
 
 TEMPLATES_DIR = (
-    BASE_DIR / "templates"
+    BASE_DIR / 'templates'
 )
 
 LOG_DIR = (
-    BASE_DIR / "logs"
+    BASE_DIR / 'logs'
 )
 
 
@@ -73,10 +73,10 @@ for directory in (
 logging.basicConfig(
     level=logging.INFO,
     format=(
-        "%(asctime)s | "
-        "%(levelname)s | "
-        "%(name)s | "
-        "%(message)s"
+        '%(asctime)s | '
+        '%(levelname)s | '
+        '%(name)s | '
+        '%(message)s'
     ),
 )
 
@@ -94,60 +94,60 @@ async def lifespan(app: FastAPI):
     recover_interrupted_jobs()
 
     logging.info(
-        "Database initialized"
+        'Database initialized'
     )
 
     await worker.start()
 
     logging.info(
-        "Translation system started"
+        'Translation system started'
     )
 
     yield
 
     logging.info(
-        "Application shutdown"
+        'Application shutdown'
     )
 
     await worker.stop()
 
 
 app = FastAPI(
-    title="FB2 Translator",
-    version="3.0.0",
+    title='FB2 Translator',
+    version='3.0.0',
     lifespan=lifespan,
 )
 
 
 @app.get(
-    "/",
+    '/',
     response_class=HTMLResponse,
 )
 async def index():
 
     return (
         TEMPLATES_DIR
-        / "index.html"
+        / 'index.html'
     ).read_text(
-        encoding="utf-8"
+        encoding='utf-8'
     )
 
 
 @app.get(
-    "/history",
+    '/history',
     response_class=HTMLResponse,
 )
 async def history_page():
 
     return (
         TEMPLATES_DIR
-        / "history.html"
+        / 'history.html'
     ).read_text(
-        encoding="utf-8"
+        encoding='utf-8'
     )
 
 
-@app.post("/translate")
+@app.post('/translate')
 async def translate(
     file: UploadFile = File(...),
 ):
@@ -156,16 +156,16 @@ async def translate(
 
         raise HTTPException(
             status_code=400,
-            detail="Файл не выбран.",
+            detail='Файл не выбран.',
         )
 
     if not file.filename.lower().endswith(
-        ".fb2"
+        '.fb2'
     ):
 
         raise HTTPException(
             status_code=400,
-            detail="Разрешены только FB2 файлы.",
+            detail='Разрешены только FB2 файлы.',
         )
 
     job_id = uuid.uuid4().hex
@@ -176,18 +176,18 @@ async def translate(
 
     input_path = (
         UPLOAD_DIR
-        / f"{job_id}.fb2"
+        / f'{job_id}.fb2'
     )
 
     output_path = (
         OUTPUT_DIR
-        / f"{original_name}_en_{job_id[:8]}.fb2"
+        / f'{original_name}_en_{job_id[:8]}.fb2'
     )
 
     try:
 
         with input_path.open(
-            "wb"
+            'wb'
         ) as output:
 
             while True:
@@ -218,8 +218,8 @@ async def translate(
             raise HTTPException(
                 status_code=400,
                 detail=(
-                    "В FB2 не найден "
-                    "текст для перевода."
+                    'В FB2 не найден '
+                    'текст для перевода.'
                 ),
             )
 
@@ -241,9 +241,9 @@ async def translate(
         )
 
         return {
-            "job_id": job_id,
-            "status": "queued",
-            "total_blocks": len(
+            'job_id': job_id,
+            'status': 'queued',
+            'total_blocks': len(
                 blocks
             ),
         }
@@ -259,12 +259,12 @@ async def translate(
 
         raise HTTPException(
             status_code=500,
-            detail=f"Ошибка FB2: {exc}",
+            detail=f'Ошибка FB2: {exc}',
         )
 
 
 @app.get(
-    "/jobs/{job_id}"
+    '/jobs/{job_id}'
 )
 async def job_status(
     job_id: str,
@@ -278,16 +278,16 @@ async def job_status(
 
         raise HTTPException(
             status_code=404,
-            detail="Задача не найдена.",
+            detail='Задача не найдена.',
         )
 
     total = (
-        job["total_blocks"]
+        job['total_blocks']
         or 0
     )
 
     completed = (
-        job["completed_blocks"]
+        job['completed_blocks']
         or 0
     )
 
@@ -303,29 +303,29 @@ async def job_status(
         )
 
     return {
-        "id": job["id"],
-        "filename": job[
-            "original_filename"
+        'id': job['id'],
+        'filename': job[
+            'original_filename'
         ],
-        "status": job["status"],
-        "total_blocks": total,
-        "completed_blocks": completed,
-        "current_block": job[
-            "current_block"
+        'status': job['status'],
+        'total_blocks': total,
+        'completed_blocks': completed,
+        'current_block': job[
+            'current_block'
         ],
-        "progress": progress,
-        "error": job["error"],
-        "download_url": (
-            f"/jobs/{job_id}/download"
-            if job["status"]
-            == "completed"
+        'progress': progress,
+        'error': job['error'],
+        'download_url': (
+            f'/jobs/{job_id}/download'
+            if job['status']
+            == 'completed'
             else None
         ),
     }
 
 
 @app.post(
-    "/jobs/{job_id}/pause"
+    '/jobs/{job_id}/pause'
 )
 async def pause_job(
     job_id: str,
@@ -339,33 +339,33 @@ async def pause_job(
 
         raise HTTPException(
             status_code=404,
-            detail="Задача не найдена.",
+            detail='Задача не найдена.',
         )
 
-    if job["status"] not in (
-        "queued",
-        "processing",
+    if job['status'] not in (
+        'queued',
+        'processing',
     ):
 
         raise HTTPException(
             status_code=400,
             detail=(
-                "Эту задачу нельзя остановить."
+                'Эту задачу нельзя остановить.'
             ),
         )
 
     update_job(
         job_id,
-        status="paused",
+        status='paused',
     )
 
     return {
-        "status": "paused"
+        'status': 'paused'
     }
 
 
 @app.post(
-    "/jobs/{job_id}/resume"
+    '/jobs/{job_id}/resume'
 )
 async def resume_job(
     job_id: str,
@@ -379,32 +379,32 @@ async def resume_job(
 
         raise HTTPException(
             status_code=404,
-            detail="Задача не найдена.",
+            detail='Задача не найдена.',
         )
 
-    if job["status"] != "paused":
+    if job['status'] != 'paused':
 
         raise HTTPException(
             status_code=400,
             detail=(
-                "Задача не находится "
-                "на паузе."
+                'Задача не находится '
+                'на паузе.'
             ),
         )
 
     update_job(
         job_id,
-        status="queued",
+        status='queued',
         error=None,
     )
 
     return {
-        "status": "queued"
+        'status': 'queued'
     }
 
 
 @app.post(
-    "/jobs/{job_id}/retry"
+    '/jobs/{job_id}/retry'
 )
 async def retry_job(
     job_id: str,
@@ -418,32 +418,32 @@ async def retry_job(
 
         raise HTTPException(
             status_code=404,
-            detail="Задача не найдена.",
+            detail='Задача не найдена.',
         )
 
-    if job["status"] != "failed":
+    if job['status'] != 'failed':
 
         raise HTTPException(
             status_code=400,
             detail=(
-                "Повторить можно только "
-                "завершившуюся с ошибкой задачу."
+                'Повторить можно только '
+                'завершившуюся с ошибкой задачу.'
             ),
         )
 
     update_job(
         job_id,
-        status="queued",
+        status='queued',
         error=None,
     )
 
     return {
-        "status": "queued"
+        'status': 'queued'
     }
 
 
 @app.get(
-    "/jobs/{job_id}/download"
+    '/jobs/{job_id}/download'
 )
 async def download(
     job_id: str,
@@ -457,46 +457,46 @@ async def download(
 
         raise HTTPException(
             status_code=404,
-            detail="Задача не найдена.",
+            detail='Задача не найдена.',
         )
 
-    if job["status"] != "completed":
+    if job['status'] != 'completed':
 
         raise HTTPException(
             status_code=400,
             detail=(
-                "Перевод ещё не завершён."
+                'Перевод ещё не завершён.'
             ),
         )
 
     output_path = Path(
-        job["output_path"]
+        job['output_path']
     )
 
     if not output_path.exists():
 
         raise HTTPException(
             status_code=404,
-            detail="Файл не найден.",
+            detail='Файл не найден.',
         )
 
     filename = (
         Path(
-            job["original_filename"]
+            job['original_filename']
         ).stem
-        + "_en.fb2"
+        + '_en.fb2'
     )
 
     return FileResponse(
         path=output_path,
         filename=filename,
         media_type=(
-            "application/x-fictionbook"
+            'application/x-fictionbook'
         ),
     )
 
 
-@app.get("/api/history")
+@app.get('/api/history')
 async def history():
 
     jobs = get_jobs(
@@ -508,12 +508,12 @@ async def history():
     for job in jobs:
 
         total = (
-            job["total_blocks"]
+            job['total_blocks']
             or 0
         )
 
         completed = (
-            job["completed_blocks"]
+            job['completed_blocks']
             or 0
         )
 
@@ -530,24 +530,34 @@ async def history():
 
         result.append(
             {
-                "id": job["id"],
-                "filename": job[
-                    "original_filename"
+                'id': job['id'],
+
+                'filename': job[
+                    'original_filename'
                 ],
-                "status": job[
-                    "status"
+
+                'status': job[
+                    'status'
                 ],
-                "progress": progress,
-                "created_at": job[
-                    "created_at"
+
+                'total_blocks': total,
+
+                'completed_blocks': completed,
+
+                'progress': progress,
+
+                'created_at': job[
+                    'created_at'
                 ],
-                "updated_at": job[
-                    "updated_at"
+
+                'updated_at': job[
+                    'updated_at'
                 ],
-                "download_url": (
-                    f"/jobs/{job['id']}/download"
-                    if job["status"]
-                    == "completed"
+
+                'download_url': (
+                    f'/jobs/{job['id']}/download'
+                    if job['status']
+                    == 'completed'
                     else None
                 ),
             }
@@ -556,4 +566,12 @@ async def history():
     return result
 
 if __name__ == '__main__':
-    uvicorn.run(app, host='0.0.0.0', port=8001, log_level='debug')
+    import uvicorn
+
+    uvicorn.run(
+        'app.main:app',
+        host='0.0.0.0',
+        port=8001,
+        log_level='debug',
+        reload=False,
+    )

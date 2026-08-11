@@ -5,10 +5,10 @@ from typing import Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-DATA_DIR = BASE_DIR / "data"
+DATA_DIR = BASE_DIR / 'data'
 DATA_DIR.mkdir(exist_ok=True)
 
-DATABASE_PATH = DATA_DIR / "jobs.db"
+DATABASE_PATH = DATA_DIR / 'jobs.db'
 
 
 def get_connection():
@@ -21,11 +21,11 @@ def get_connection():
     connection.row_factory = sqlite3.Row
 
     connection.execute(
-        "PRAGMA journal_mode=WAL"
+        'PRAGMA journal_mode=WAL'
     )
 
     connection.execute(
-        "PRAGMA foreign_keys=ON"
+        'PRAGMA foreign_keys=ON'
     )
 
     return connection
@@ -148,7 +148,7 @@ def create_job(
                 original_filename,
                 input_path,
                 output_path,
-                "queued",
+                'queued',
                 len(blocks),
                 0,
                 0,
@@ -173,12 +173,12 @@ def create_job(
             [
                 (
                     job_id,
-                    block["block_index"],
-                    block["node_index"],
-                    block["node_kind"],
-                    block["original_text"],
-                    block["original_hash"],
-                    "pending",
+                    block['block_index'],
+                    block['node_index'],
+                    block['node_kind'],
+                    block['original_text'],
+                    block['original_hash'],
+                    'pending',
                 )
                 for block in blocks
             ],
@@ -257,7 +257,7 @@ def update_job(
         timezone,
     )
 
-    fields["updated_at"] = (
+    fields['updated_at'] = (
         datetime.now(
             timezone.utc
         ).isoformat()
@@ -269,7 +269,7 @@ def update_job(
     for key, value in fields.items():
 
         columns.append(
-            f"{key} = ?"
+            f'{key} = ?'
         )
 
         values.append(value)
@@ -281,7 +281,7 @@ def update_job(
     connection.execute(
         f"""
         UPDATE jobs
-        SET {", ".join(columns)}
+        SET {', '.join(columns)}
         WHERE id = ?
         """,
         values,
@@ -317,17 +317,13 @@ def recover_interrupted_jobs():
     connection.close()
 
 
-def claim_next_block(
-    job_id: str,
-):
+def claim_next_block(job_id: str):
+    from datetime import datetime, timezone
 
     connection = get_connection()
 
     try:
-
-        connection.execute(
-            "BEGIN IMMEDIATE"
-        )
+        connection.execute('BEGIN IMMEDIATE')
 
         job = connection.execute(
             """
@@ -338,23 +334,16 @@ def claim_next_block(
             (job_id,),
         ).fetchone()
 
-        if (
-            job is None
-            or job["status"]
-            not in ("queued", "processing")
-        ):
-
+        if job is None:
             connection.rollback()
             return None
 
-        from datetime import (
-            datetime,
-            timezone,
-        )
-
-        now = datetime.now(
-            timezone.utc
-        ).isoformat()
+        if job['status'] not in (
+            'queued',
+            'processing',
+        ):
+            connection.rollback()
+            return None
 
         row = connection.execute(
             """
@@ -369,9 +358,18 @@ def claim_next_block(
         ).fetchone()
 
         if row is None:
-
             connection.rollback()
+
+            # Важно:
+            # здесь НЕ надо считать задачу завершённой.
+            # Возможно, другой worker сейчас обрабатывает
+            # последний блок.
+
             return None
+
+        now = datetime.now(
+            timezone.utc
+        ).isoformat()
 
         connection.execute(
             """
@@ -385,7 +383,7 @@ def claim_next_block(
             """,
             (
                 now,
-                row["id"],
+                row['id'],
             ),
         )
 
@@ -394,11 +392,13 @@ def claim_next_block(
             UPDATE jobs
             SET
                 status = 'processing',
-                current_block = ?
+                current_block = ?,
+                updated_at = ?
             WHERE id = ?
             """,
             (
-                row["block_index"],
+                row['block_index'],
+                now,
                 job_id,
             ),
         )
@@ -408,13 +408,10 @@ def claim_next_block(
         return dict(row)
 
     except Exception:
-
         connection.rollback()
-
         raise
 
     finally:
-
         connection.close()
 
 
@@ -555,7 +552,7 @@ def count_pending_blocks(
 
     connection.close()
 
-    return row["count"]
+    return row['count']
 
 
 def get_completed_translations(
