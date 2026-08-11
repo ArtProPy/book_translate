@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>FB2 Translator</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+
+            margin: 0;
+
+            min-height: 100vh;
+
+            display: flex;
+
+            justify-content: center;
+
+            align-items: center;
+
+            font-family:
+                Arial,
+                sans-serif;
+
+            background:
+                linear-gradient(
+                    135deg,
+                    #111827,
+                    #1e3a8a
+                );
+        }
+
+        .container {
+
+            width: 100%;
+
+            max-width: 650px;
+
+            padding: 40px;
+
+            background: white;
+
+            border-radius: 20px;
+
+            box-shadow:
+                0 20px 60px
+                rgba(
+                    0,
+                    0,
+                    0,
+                    0.3
+                );
+        }
+
+        h1 {
+
+            text-align: center;
+
+            margin-top: 0;
+        }
+
+        .description {
+
+            text-align: center;
+
+            color: #6b7280;
+
+            margin-bottom: 30px;
+        }
+
+        .upload {
+
+            border: 2px dashed #9ca3af;
+
+            border-radius: 15px;
+
+            padding: 50px 20px;
+
+            text-align: center;
+
+            cursor: pointer;
+        }
+
+        .upload:hover {
+
+            border-color: #2563eb;
+
+            background: #eff6ff;
+        }
+
+        input {
+
+            display: none;
+        }
+
+        button {
+
+            width: 100%;
+
+            padding: 14px;
+
+            margin-top: 20px;
+
+            border: none;
+
+            border-radius: 10px;
+
+            background: #2563eb;
+
+            color: white;
+
+            font-size: 16px;
+
+            cursor: pointer;
+        }
+
+        button:disabled {
+
+            background: #9ca3af;
+
+            cursor: not-allowed;
+        }
+
+        .filename {
+
+            margin-top: 15px;
+
+            text-align: center;
+        }
+
+        .progress-container {
+
+            margin-top: 30px;
+
+            display: none;
+        }
+
+        .progress-bar {
+
+            width: 100%;
+
+            height: 25px;
+
+            background: #e5e7eb;
+
+            border-radius: 20px;
+
+            overflow: hidden;
+        }
+
+        .progress {
+
+            width: 0%;
+
+            height: 100%;
+
+            background:
+                linear-gradient(
+                    90deg,
+                    #2563eb,
+                    #3b82f6
+                );
+
+            transition:
+                width 0.3s ease;
+        }
+
+        .progress-text {
+
+            text-align: center;
+
+            margin-top: 10px;
+
+            font-weight: bold;
+        }
+
+        .details {
+
+            margin-top: 10px;
+
+            text-align: center;
+
+            color: #6b7280;
+        }
+
+        .status {
+
+            margin-top: 20px;
+
+            text-align: center;
+
+            font-weight: bold;
+        }
+
+        .success {
+
+            color: #16a34a;
+        }
+
+        .error {
+
+            color: #dc2626;
+        }
+
+        .download {
+
+            display: none;
+
+            text-decoration: none;
+
+            text-align: center;
+
+            background: #16a34a;
+
+            color: white;
+
+            padding: 14px;
+
+            border-radius: 10px;
+
+            margin-top: 20px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>
+        📚 FB2 Translator
+    </h1>
+
+    <div class="description">
+        Перевод FB2 с русского на английский
+    </div>
+
+
+    <label
+        class="upload"
+        id="uploadArea"
+    >
+
+        <strong>
+            Выберите FB2 файл
+        </strong>
+
+        <br><br>
+
+        или перетащите его сюда
+
+        <input
+            type="file"
+            id="fileInput"
+            accept=".fb2"
+        >
+
+    </label>
+
+
+    <div
+        class="filename"
+        id="filename"
+    ></div>
+
+
+    <button
+        id="startButton"
+        disabled
+    >
+        Начать перевод
+    </button>
+
+
+    <div
+        class="progress-container"
+        id="progressContainer"
+    >
+
+        <div class="progress-bar">
+
+            <div
+                class="progress"
+                id="progress"
+            ></div>
+
+        </div>
+
+
+        <div
+            class="progress-text"
+            id="progressText"
+        >
+            0%
+        </div>
+
+
+        <div
+            class="details"
+            id="details"
+        >
+        </div>
+
+    </div>
+
+
+    <div
+        class="status"
+        id="status"
+    ></div>
+
+
+    <a
+        class="download"
+        id="download"
+    >
+        Скачать переведённый FB2
+    </a>
+
+</div>
+
+
+<script>
+
+    const fileInput =
+        document.getElementById(
+            "fileInput"
+        );
+
+    const uploadArea =
+        document.getElementById(
+            "uploadArea"
+        );
+
+    const filename =
+        document.getElementById(
+            "filename"
+        );
+
+    const startButton =
+        document.getElementById(
+            "startButton"
+        );
+
+    const progressContainer =
+        document.getElementById(
+            "progressContainer"
+        );
+
+    const progress =
+        document.getElementById(
+            "progress"
+        );
+
+    const progressText =
+        document.getElementById(
+            "progressText"
+        );
+
+    const details =
+        document.getElementById(
+            "details"
+        );
+
+    const status =
+        document.getElementById(
+            "status"
+        );
+
+    const download =
+        document.getElementById(
+            "download"
+        );
+
+
+    let selectedFile = null;
+
+    let currentJobId = null;
+
+    let pollingTimer = null;
+
+
+    uploadArea.addEventListener(
+        "click",
+        () => {
+
+            fileInput.click();
+
+        }
+    );
+
+
+    fileInput.addEventListener(
+        "change",
+        () => {
+
+            if (
+                fileInput.files.length
+            ) {
+
+                selectFile(
+                    fileInput.files[0]
+                );
+
+            }
+
+        }
+    );
+
+
+    uploadArea.addEventListener(
+        "dragover",
+        event => {
+
+            event.preventDefault();
+
+        }
+    );
+
+
+    uploadArea.addEventListener(
+        "drop",
+        event => {
+
+            event.preventDefault();
+
+            const file =
+                event.dataTransfer.files[0];
+
+            if (file) {
+
+                selectFile(file);
+
+            }
+
+        }
+    );
+
+
+    function selectFile(file) {
+
+        if (
+            !file.name
+                .toLowerCase()
+                .endsWith(".fb2")
+        ) {
+
+            status.textContent =
+                "Нужен FB2 файл.";
+
+            status.className =
+                "status error";
+
+            return;
+
+        }
+
+
+        selectedFile = file;
+
+        filename.textContent =
+            file.name;
+
+        startButton.disabled =
+            false;
+
+        status.textContent = "";
+
+        download.style.display =
+            "none";
+
+    }
+
+
+    startButton.addEventListener(
+        "click",
+        startTranslation
+    );
+
+
+    async function startTranslation() {
+
+        if (!selectedFile) {
+            return;
+        }
+
+
+        startButton.disabled =
+            true;
+
+        progressContainer.style.display =
+            "block";
+
+        status.className =
+            "status";
+
+        status.textContent =
+            "Загрузка книги...";
+
+
+        const formData =
+            new FormData();
+
+        formData.append(
+            "file",
+            selectedFile
+        );
+
+
+        try {
+
+            const response =
+                await fetch(
+                    "/translate",
+                    {
+                        method: "POST",
+                        body: formData
+                    }
+                );
+
+
+            if (!response.ok) {
+
+                const error =
+                    await response.json();
+
+                throw new Error(
+                    error.detail ||
+                    "Ошибка запуска перевода"
+                );
+
+            }
+
+
+            const data =
+                await response.json();
+
+
+            currentJobId =
+                data.job_id;
+
+
+            status.textContent =
+                "Перевод запущен...";
+
+
+            pollJob();
+
+        } catch (error) {
+
+            status.textContent =
+                error.message;
+
+            status.className =
+                "status error";
+
+            startButton.disabled =
+                false;
+
+        }
+
+    }
+
+
+    async function pollJob() {
+
+        if (!currentJobId) {
+            return;
+        }
+
+
+        try {
+
+            const response =
+                await fetch(
+                    `/jobs/${currentJobId}`
+                );
+
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "Не удалось получить статус."
+                );
+
+            }
+
+
+            const job =
+                await response.json();
+
+
+            updateProgress(job);
+
+
+            if (
+                job.status ===
+                "completed"
+            ) {
+
+                translationCompleted(
+                    job
+                );
+
+                return;
+
+            }
+
+
+            if (
+                job.status ===
+                "failed"
+            ) {
+
+                translationFailed(
+                    job
+                );
+
+                return;
+
+            }
+
+
+            pollingTimer =
+                setTimeout(
+                    pollJob,
+                    1000
+                );
+
+
+        } catch (error) {
+
+            status.textContent =
+                error.message;
+
+            status.className =
+                "status error";
+
+
+            pollingTimer =
+                setTimeout(
+                    pollJob,
+                    3000
+                );
+
+        }
+
+    }
+
+
+    function updateProgress(job) {
+
+        const percent =
+            job.progress || 0;
+
+
+        progress.style.width =
+            `${percent}%`;
+
+
+        progressText.textContent =
+            `${percent}%`;
+
+
+        details.textContent =
+            `Обработано ${
+                job.completed_blocks
+            } из ${
+                job.total_blocks
+            } блоков`;
+
+    }
+
+
+    function translationCompleted(
+        job
+    ) {
+
+        progress.style.width =
+            "100%";
+
+        progressText.textContent =
+            "100%";
+
+        details.textContent =
+            `Обработано ${
+                job.total_blocks
+            } из ${
+                job.total_blocks
+            } блоков`;
+
+
+        status.textContent =
+            "Перевод завершён!";
+
+        status.className =
+            "status success";
+
+
+        download.href =
+            job.download_url;
+
+        download.style.display =
+            "block";
+
+
+        startButton.disabled =
+            false;
+
+    }
+
+
+    function translationFailed(
+        job
+    ) {
+
+        status.textContent =
+            "Ошибка: " +
+            (
+                job.error ||
+                "неизвестная ошибка"
+            );
+
+        status.className =
+            "status error";
+
+
+        startButton.disabled =
+            false;
+
+    }
+
+</script>
+
+</body>
+
+</html>
