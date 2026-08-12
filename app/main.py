@@ -32,6 +32,8 @@ from app.fb2 import (
     parse_fb2,
 )
 
+from fastapi.staticfiles import StaticFiles
+
 from app.reader import (
     build_reader_html,
 )
@@ -119,8 +121,14 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title='FB2 Translator',
-    version='3.0.0',
+    version='0.3.0',
     lifespan=lifespan,
+)
+
+app.mount(
+    '/static',
+    StaticFiles(directory=BASE_DIR / 'static'),
+    name='static',
 )
 
 
