@@ -15,6 +15,7 @@ from fastapi import (
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
+    Response,
 )
 
 from app.database import (
@@ -29,6 +30,10 @@ from app.database import (
 from app.fb2 import (
     collect_blocks,
     parse_fb2,
+)
+
+from app.reader import (
+    build_reader_html,
 )
 
 from app.worker import (
@@ -139,12 +144,31 @@ async def index():
 )
 async def history_page():
 
-    return (
+    template_path = (
         TEMPLATES_DIR
         / 'history.html'
-    ).read_text(
+    )
+
+    content = template_path.read_text(
         encoding='utf-8'
     )
+
+    logging.info(
+        'History template: %s',
+        template_path,
+    )
+
+    logging.info(
+        'History template size: %d bytes',
+        len(content.encode('utf-8')),
+    )
+
+    logging.info(
+        'History starts with: %r',
+        content[:200],
+    )
+
+    return content
 
 
 @app.post('/translate')
@@ -554,16 +578,214 @@ async def history():
                     'updated_at'
                 ],
 
+                'original_reader_url': (
+                    f'/reader/{job["id"]}/original'
+                ),
+
+                'translated_reader_url': (
+                    f'/reader/{job['id']}/translated'
+                    if job['status'] == 'completed'
+                    else None
+                ),
+
                 'download_url': (
                     f'/jobs/{job['id']}/download'
-                    if job['status']
-                    == 'completed'
+                    if job['status'] == 'completed'
                     else None
                 ),
             }
         )
 
     return result
+
+
+@app.get(
+    '/reader/{job_id}/{book_type}',
+    response_class=HTMLResponse,
+)
+async def reader(
+    job_id: str,
+    book_type: str,
+):
+    job = get_job(job_id)
+
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail='Задача не найдена.',
+        )
+
+    if book_type == 'original':
+
+        book_path = Path(
+            job['input_path']
+        )
+
+        title = (
+            f'Оригинал — '
+            f'{job["original_filename"]}'
+        )
+
+    elif book_type == 'translated':
+
+        if job['status'] != 'completed':
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    'Перевод ещё не завершён.'
+                ),
+            )
+
+        book_path = Path(
+            job['output_path']
+        )
+
+        title = (
+            f'Перевод — '
+            f'{job["original_filename"]}'
+        )
+
+    else:
+
+        raise HTTPException(
+            status_code=400,
+            detail='Неизвестный тип книги.',
+        )
+
+    if not book_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail='Файл книги не найден.',
+        )
+
+    try:
+
+        return build_reader_html(
+            path=book_path,
+            job_id=job_id,
+            title=title,
+            book_type=book_type,
+        )
+
+    except Exception as exc:
+
+        logging.exception(
+            'Reader error for job %s',
+            job_id,
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail=f'Ошибка чтения FB2: {exc}',
+        )
+    
+
+@app.get(
+    '/reader/{job_id}/{book_type}/image/{image_id}'
+)
+async def reader_image(
+    job_id: str,
+    book_type: str,
+    image_id: str,
+):
+    job = get_job(job_id)
+
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail='Задача не найдена.',
+        )
+
+    if book_type == 'original':
+
+        book_path = Path(
+            job['input_path']
+        )
+
+    elif book_type == 'translated':
+
+        if job['status'] != 'completed':
+            raise HTTPException(
+                status_code=400,
+                detail='Перевод ещё не завершён.',
+            )
+
+        book_path = Path(
+            job['output_path']
+        )
+
+    else:
+
+        raise HTTPException(
+            status_code=400,
+            detail='Неизвестный тип книги.',
+        )
+
+    if not book_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail='FB2 файл не найден.',
+        )
+
+    try:
+
+        parser = etree.XMLParser(
+            remove_blank_text=False,
+            recover=False,
+            resolve_entities=False,
+        )
+
+        tree = etree.parse(
+            str(book_path),
+            parser,
+        )
+
+        root = tree.getroot()
+
+        import base64
+
+        for element in root.iter():
+
+            if local_name(element) != 'binary':
+                continue
+
+            if element.get('id') != image_id:
+                continue
+
+            content_type = (
+                element.get(
+                    'content-type'
+                )
+                or 'application/octet-stream'
+            )
+
+            raw = base64.b64decode(
+                "".join(
+                    element.text or ""
+                )
+            )
+
+            return Response(
+                content=raw,
+                media_type=content_type,
+            )
+
+    except Exception:
+
+        logging.exception(
+            'Failed to load FB2 image'
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail='Ошибка загрузки изображения.',
+        )
+
+    raise HTTPException(
+        status_code=404,
+        detail='Изображение не найдено.',
+    )
+
 
 if __name__ == '__main__':
     import uvicorn

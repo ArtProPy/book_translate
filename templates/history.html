@@ -4,248 +4,360 @@
 
 <head>
 
-<meta charset="UTF-8">
+  <meta charset="UTF-8">
 
-<meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<title>История переводов</title>
+  <title>История переводов</title>
 
-<style>
-
+  <style>
     * {
-        box-sizing: border-box;
+      box-sizing: border-box;
     }
 
     body {
-        margin: 0;
-
-        min-height: 100vh;
-
-        background: #f3f4f6;
-
-        font-family:
-            Arial,
-            sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background: #f3f4f6;
+      font-family: Arial, sans-serif;
     }
 
     .container {
-        max-width: 1000px;
-
-        margin: 40px auto;
-
-        padding: 20px;
+      max-width: 1000px;
+      margin: 40px auto;
+      padding: 20px;
     }
 
     h1 {
-        margin: 20px 0 25px;
+      margin: 20px 0 25px;
     }
 
     .back {
-        color: #2563eb;
+      display: inline-block;
+      margin-bottom: 10px;
+      color: #2563eb;
+      text-decoration: none;
+    }
 
-        text-decoration: none;
+    .back:hover {
+      text-decoration: underline;
     }
 
     .job {
-        background: white;
-
-        border-radius: 12px;
-
-        padding: 20px;
-
-        margin-bottom: 15px;
-
-        box-shadow:
-            0 2px 10px
-            rgba(
-                0,
-                0,
-                0,
-                0.08
-            );
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 15px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
     }
 
     .filename {
-        font-size: 18px;
-
-        font-weight: bold;
-
-        word-break: break-word;
+      font-size: 18px;
+      font-weight: bold;
+      word-break: break-word;
     }
 
     .status {
-        margin-top: 10px;
-
-        color: #6b7280;
-
-        line-height: 1.6;
+      margin-top: 10px;
+      color: #6b7280;
+      line-height: 1.7;
     }
 
     .status.completed {
-        color: #16a34a;
+      color: #16a34a;
     }
 
     .status.failed {
-        color: #dc2626;
+      color: #dc2626;
     }
 
     .progress {
-        width: 100%;
-
-        height: 10px;
-
-        margin-top: 12px;
-
-        background: #e5e7eb;
-
-        border-radius: 10px;
-
-        overflow: hidden;
+      width: 100%;
+      height: 10px;
+      margin-top: 12px;
+      background: #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
     }
 
     .bar {
-        height: 100%;
+      height: 100%;
+      background: #2563eb;
+      transition: width 0.3s ease;
+    }
 
-        background: #2563eb;
-
-        transition:
-            width 0.3s ease;
+    .estimate {
+      margin-top: 10px;
+      color: #6b7280;
+      font-size: 14px;
     }
 
     .buttons {
-        display: flex;
-
-        gap: 10px;
-
-        margin-top: 15px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 15px;
     }
 
     button,
-    .download {
-        border: none;
-
-        border-radius: 8px;
-
-        padding: 10px 15px;
-
-        font-size: 14px;
-
-        cursor: pointer;
-
-        text-decoration: none;
-
-        text-align: center;
-
-        color: white;
+    .action-button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 15px;
+      font-size: 14px;
+      cursor: pointer;
+      text-decoration: none;
+      text-align: center;
+      color: white;
+      display: inline-block;
     }
 
     .pause {
-        background: #f59e0b;
+      background: #f59e0b;
     }
 
     .pause:hover {
-        background: #d97706;
+      background: #d97706;
     }
 
     .resume {
-        background: #16a34a;
+      background: #16a34a;
     }
 
     .resume:hover {
-        background: #15803d;
+      background: #15803d;
+    }
+
+    .reader-button {
+      background: #7c3aed;
+    }
+
+    .reader-button:hover {
+      background: #6d28d9;
     }
 
     .download {
-        display: inline-block;
-
-        margin-top: 15px;
-
-        background: #2563eb;
+      background: #2563eb;
     }
 
     .download:hover {
-        background: #1d4ed8;
+      background: #1d4ed8;
     }
 
     .empty {
-        background: white;
-
-        padding: 30px;
-
-        border-radius: 12px;
-
-        text-align: center;
-
-        color: #6b7280;
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      text-align: center;
+      color: #6b7280;
     }
 
     .error-box {
-        background: #fee2e2;
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 15px;
+      white-space: pre-wrap;
+    }
 
-        color: #991b1b;
+    .reader-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 15px;
+    }
 
-        padding: 15px;
-
-        border-radius: 10px;
-
-        margin-top: 15px;
-
-        white-space: pre-wrap;
+    .download-wrapper {
+      margin-top: 10px;
     }
 
     @media (max-width: 600px) {
-
-        .container {
-            margin: 20px auto;
-
-            padding: 15px;
-        }
-
-        .buttons {
-            flex-direction: column;
-        }
-
-        button,
-        .download {
-            width: 100%;
-        }
-
+      .container {
+        margin: 20px auto;
+        padding: 15px;
+      }
+      .buttons,
+      .reader-buttons {
+        flex-direction: column;
+      }
+      button,
+      .action-button {
+        width: 100%;
+      }
     }
-
-</style>
-
+  </style>
 
 </head>
 
 <body>
 
-<div class="container">
+  <div class="container">
 
-
-<a
-    class="back"
-    href="/"
->
+    <a class="back" href="/">
     ← Новый перевод
 </a>
 
-
-<h1>
+    <h1>
     История переводов
 </h1>
 
+    <div id="history">
+      Загрузка...
+    </div>
 
-<div id="history">
-    Загрузка...
-</div>
+  </div>
 
+  <script>
+    async function loadHistory() {
+        console.log("LOAD HISTORY");
 
-</div>
+        const response = await fetch("/api/history", {
+            cache: "no-store"
+        });
 
-<script> const ETA_STORAGE_PREFIX = "fb2_translation_eta_"; /* * Загружает историю. */ async function loadHistory() { const container = document.getElementById( "history" ); try { const response = await fetch( "/api/history", { cache: "no-store" } ); if (!response.ok) { throw new Error( `HTTP ${response.status}` ); } const jobs = await response.json(); console.log( "History:", jobs ); if ( !Array.isArray(jobs) || jobs.length === 0 ) { container.innerHTML = ` <div class="empty"> Переводов пока нет. </div> `; return; } container.innerHTML = jobs .map( createJob ) .join(""); } catch (error) { console.error( "History error:", error ); container.innerHTML = ` <div class="error-box"> Не удалось загрузить историю. <br><br> ${escapeHtml( error.message )} </div> `; } } /* * Создаёт карточку перевода. */ function createJob( job ) { const progress = Math.max( 0, Math.min( 100, Number( job.progress ) || 0 ) ); const total = Number( job.total_blocks ) || 0; const completed = Number( job.completed_blocks ) || 0; /* * Рассчитываем ETA. */ const eta = calculateETA( job ); let buttons = ""; /* * Перевод выполняется. */ if ( job.status === "processing" ) { buttons = ` <div class="buttons"> <button class="pause" onclick=" pauseJob('${job.id}') " > Остановить </button> </div> `; } /* * Задача находится в очереди. */ else if ( job.status === "queued" ) { buttons = ` <div class="buttons"> <button class="pause" onclick=" pauseJob('${job.id}') " > Остановить </button> </div> `; } /* * Перевод остановлен. */ else if ( job.status === "paused" ) { buttons = ` <div class="buttons"> <button class="resume" onclick=" resumeJob('${job.id}') " > Продолжить </button> </div> `; } /* * Кнопка скачивания. */ let download = ""; if ( job.status === "completed" && job.download_url ) { download = ` <a class="download" href="${escapeAttribute( job.download_url )}" > Скачать FB2 </a> `; } /* * Цвет статуса. */ let statusClass = ""; if ( job.status === "completed" ) { statusClass = "completed"; } if ( job.status === "failed" ) { statusClass = "failed"; } /* * Информация о времени. */ let timeInfo = ""; if ( job.status === "processing" ) { if (eta !== null) { timeInfo = ` <br> Осталось примерно: <strong> ${formatDuration( eta )} </strong> `; } else { timeInfo = ` <br> Оценка времени: рассчитывается... `; } } if ( job.status === "queued" ) { timeInfo = ` <br> Оценка времени: ожидание начала перевода `; } if ( job.status === "paused" ) { timeInfo = ` <br> Оценка времени: остановлено `; } if ( job.status === "completed" ) { timeInfo = ` <br> Перевод завершён. `; } return ` <div class="job"> <div class="filename"> ${escapeHtml( job.filename )} </div> <div class="status ${statusClass}" > Статус: ${statusText( job.status )} <br> Прогресс: ${progress}% <br> Обработано: ${completed} из ${total} блоков ${timeInfo} <br> Создано: ${formatDate( job.created_at )} </div> <div class="progress"> <div class="bar" style=" width: ${progress}%; " ></div> </div> ${buttons} ${download} </div> `; } /* * Рассчитывает оставшееся время. * * Данные сохраняются в localStorage, * поэтому оценка не сбрасывается * при обновлении страницы. */ function calculateETA( job ) { if ( job.status !== "processing" ) { return null; } const total = Number( job.total_blocks ) || 0; const completed = Number( job.completed_blocks ) || 0; const remaining = total - completed; if ( total <= 0 || remaining <= 0 ) { return 0; } const storageKey = ETA_STORAGE_PREFIX + job.id; const now = Date.now(); let data = null; try { data = JSON.parse( localStorage.getItem( storageKey ) ); } catch (error) { data = null; } /* * Первая запись. */ if (!data) { data = { lastTime: now, lastCompleted: completed, activeSeconds: 0, status: job.status }; localStorage.setItem( storageKey, JSON.stringify( data ) ); return null; } /* * Сколько времени прошло * с прошлого измерения. */ const elapsed = Math.max( 0, (now - data.lastTime) / 1000 ); /* * Если предыдущий статус был * processing — считаем это * активным временем перевода. */ if ( data.status === "processing" ) { data.activeSeconds += elapsed; } const blocksDone = completed - data.lastCompleted; /* * Обновляем состояние. */ data.lastTime = now; data.lastCompleted = completed; data.status = job.status; localStorage.setItem( storageKey, JSON.stringify( data ) ); /* * Пока прошло слишком мало времени, * точной оценки нет. */ if ( data.activeSeconds < 5 ) { return null; } /* * Скорость переводим в блоках/сек. * * Используем среднюю скорость * с момента начала наблюдения. */ const rate = completed / data.activeSeconds; if ( !Number.isFinite(rate) || rate <= 0 ) { return null; } return remaining / rate; } /* * Форматирует секунды: * * 45 сек * 4 мин 12 сек * 1 ч 25 мин * 2 ч 10 мин */ function formatDuration( seconds ) { seconds = Math.max( 0, Math.round( seconds ) ); if ( seconds < 60 ) { return ( seconds + " сек" ); } const minutes = Math.floor( seconds / 60 ); const remainingSeconds = seconds % 60; if ( minutes < 60 ) { if ( remainingSeconds === 0 ) { return ( minutes + " мин" ); } return ( minutes + " мин " + remainingSeconds + " сек" ); } const hours = Math.floor( minutes / 60 ); const remainingMinutes = minutes % 60; if ( remainingMinutes === 0 ) { return ( hours + " ч" ); } return ( hours + " ч " + remainingMinutes + " мин" ); } /* * Остановить перевод. */ async function pauseJob( jobId ) { try { const response = await fetch( `/jobs/${jobId}/pause`, { method: "POST" } ); const data = await response.json(); if (!response.ok) { throw new Error( data.detail || "Не удалось остановить перевод." ); } await loadHistory(); } catch (error) { console.error( error ); alert( error.message ); } } /* * Продолжить перевод. */ async function resumeJob( jobId ) { try { const response = await fetch( `/jobs/${jobId}/resume`, { method: "POST" } ); const data = await response.json(); if (!response.ok) { throw new Error( data.detail || "Не удалось продолжить перевод." ); } await loadHistory(); } catch (error) { console.error( error ); alert( error.message ); } } /* * Человекочитаемый статус. */ function statusText( status ) { const statuses = { queued: "в очереди", processing: "переводится", paused: "остановлен", completed: "завершён", failed: "ошибка" }; return ( statuses[status] || status || "неизвестно" ); } /* * Формат даты. */ function formatDate( value ) { if (!value) { return "—"; } const date = new Date(value); if ( Number.isNaN( date.getTime() ) ) { return "—"; } return date.toLocaleString( "ru-RU" ); } /* * Защита HTML. */ function escapeHtml( text ) { const div = document.createElement( "div" ); div.textContent = text ?? ""; return div.innerHTML; } /* * Защита HTML-атрибута. */ function escapeAttribute( text ) { return String( text ?? "" ) .replace( /&/g, "&amp;" ) .replace( /"/g, "&quot;" ) .replace( /'/g, "&#039;" ) .replace( /</g, "&lt;" ) .replace( />/g, "&gt;" ); } /* * Первая загрузка. */ loadHistory(); /* * Обновляем историю каждые 3 секунды. */ setInterval( loadHistory, 3000 ); </script>
+        console.log("RESPONSE:", response.status);
+
+        const jobs = await response.json();
+
+        console.log("JOBS:", jobs);
+      const container = document.getElementById("history");
+      try {
+        const response = await fetch("/api/history", {
+          cache: "no-store"
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const jobs = await response.json();
+        console.log("History:", jobs);
+        if (!Array.isArray(jobs) || jobs.length === 0) {
+          container.innerHTML = ` <div class="empty"> Переводов пока нет. </div> `;
+          return;
+        }
+        container.innerHTML = jobs.map(createJob).join("");
+      } catch (error) {
+        console.error("History error:", error);
+        container.innerHTML = ` <div class="error-box"> Не удалось загрузить историю. <br><br> ${escapeHtml(error.message)} </div> `;
+      }
+    }
+
+    function createJob(job) {
+      const progress = Number(job.progress) || 0;
+      const completedBlocks = Number(job.completed_blocks) || 0;
+      const totalBlocks = Number(job.total_blocks) || 0;
+      let controlButtons = "";
+      if (job.status === "processing" || job.status === "queued") {
+        controlButtons = ` <div class="buttons"> <button class="pause" data-action="pause" data-job-id="${escapeAttribute(job.id)}" > Остановить </button> </div> `;
+      } else if (job.status === "paused") {
+        controlButtons = ` <div class="buttons"> <button class="resume" data-action="resume" data-job-id="${escapeAttribute(job.id)}" > Продолжить </button> </div> `;
+      }
+      let readerButtons = "";
+      if (job.original_reader_url) {
+        readerButtons += ` <a class="action-button reader-button" href="${escapeAttribute(job.original_reader_url)}" > 📖 Читать оригинал </a> `;
+      }
+      if (job.status === "completed" && job.translated_reader_url) {
+        readerButtons += ` <a class="action-button reader-button" href="${escapeAttribute(job.translated_reader_url)}" > 📖 Читать перевод </a> `;
+      }
+      if (readerButtons) {
+        readerButtons = ` <div class="reader-buttons"> ${readerButtons} </div> `;
+      }
+      let download = "";
+      if (job.status === "completed" && job.download_url) {
+        download = ` <div class="download-wrapper"> <a class="action-button download" href="${escapeAttribute(job.download_url)}" > Скачать FB2 </a> </div> `;
+      }
+      let statusClass = "";
+      if (job.status === "completed") {
+        statusClass = "completed";
+      }
+      if (job.status === "failed") {
+        statusClass = "failed";
+      }
+      let estimate = "";
+      if (job.status === "processing" || job.status === "queued") {
+        estimate = ` <div class="estimate" data-job-id="${escapeAttribute(job.id)}" > Оценка времени: рассчитывается... </div> `;
+      }
+      return ` <div class="job"> <div class="filename"> ${escapeHtml(job.filename)} </div> <div class="status ${statusClass}"> Статус: ${statusText(job.status)} <br> Обработано: ${completedBlocks} / ${totalBlocks} блоков <br> Прогресс: ${progress}% <br> Создано: ${formatDate(job.created_at)} </div> <div class="progress"> <div class="bar" style="width: ${Math.min( 100, Math.max(0, progress) )}%" ></div> </div> ${estimate} ${readerButtons} ${controlButtons} ${download} </div> `;
+    }
+    async function pauseJob(jobId) {
+      try {
+        const response = await fetch(`/jobs/${encodeURIComponent(jobId)}/pause`, {
+          method: "POST"
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.detail || "Не удалось остановить перевод.");
+        }
+        await loadHistory();
+      } catch (error) {
+        console.error(error);
+        alert(error.message);
+      }
+    }
+    async function resumeJob(jobId) {
+      try {
+        const response = await fetch(`/jobs/${encodeURIComponent(jobId)}/resume`, {
+          method: "POST"
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.detail || "Не удалось продолжить перевод.");
+        }
+        await loadHistory();
+      } catch (error) {
+        console.error(error);
+        alert(error.message);
+      }
+    }
+
+    function statusText(status) {
+      const statuses = {
+        queued: "в очереди",
+        processing: "переводится",
+        paused: "остановлен",
+        completed: "завершён",
+        failed: "ошибка"
+      };
+      return (statuses[status] || status || "неизвестно");
+    }
+
+    function formatDate(value) {
+      if (!value) {
+        return "—";
+      }
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        return "—";
+      }
+      return date.toLocaleString("ru-RU");
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text ?? "";
+      return div.innerHTML;
+    }
+
+    function escapeAttribute(text) {
+      return String(text ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#039;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+    document.addEventListener("click", function(event) {
+      const button = event.target.closest("button[data-action]");
+      if (!button) {
+        return;
+      }
+      const jobId = button.dataset.jobId;
+      const action = button.dataset.action;
+      if (action === "pause") {
+        pauseJob(jobId);
+      }
+      if (action === "resume") {
+        resumeJob(jobId);
+      }
+    });
+    loadHistory();
+    setInterval(loadHistory, 3000);
+  </script>
 
 </body>
 
