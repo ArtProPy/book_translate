@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-import uvicorn
 from fastapi import (
     FastAPI,
     File,
@@ -17,6 +16,13 @@ from fastapi.responses import (
     HTMLResponse,
     Response,
 )
+
+from fastapi.staticfiles import StaticFiles
+
+from lxml import etree
+
+from starlette.requests import Request
+from starlette.templating import Jinja2Templates
 
 from app.database import (
     create_job,
@@ -32,10 +38,9 @@ from app.fb2 import (
     parse_fb2,
 )
 
-from fastapi.staticfiles import StaticFiles
-
 from app.reader import (
     build_reader_html,
+    local_name,
 )
 
 from app.worker import (
@@ -66,6 +71,13 @@ LOG_DIR = (
 )
 
 
+templates = Jinja2Templates(
+    directory=str(
+        TEMPLATES_DIR
+    )
+)
+
+
 for directory in (
     UPLOAD_DIR,
     OUTPUT_DIR,
@@ -91,13 +103,15 @@ logging.basicConfig(
 worker = TranslationWorker()
 
 
+# ---------------------------------------------------------
+# Lifespan
+# ---------------------------------------------------------
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
     init_database()
 
-    # Если процесс умер во время перевода,
-    # незавершённые блоки снова становятся pending.
     recover_interrupted_jobs()
 
     logging.info(
@@ -121,16 +135,23 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title='FB2 Translator',
-    version='0.3.0',
+    version='0.4.0',
     lifespan=lifespan,
 )
 
+
 app.mount(
     '/static',
-    StaticFiles(directory=BASE_DIR / 'static'),
+    StaticFiles(
+        directory=BASE_DIR / 'static'
+    ),
     name='static',
 )
 
+
+# ---------------------------------------------------------
+# Index
+# ---------------------------------------------------------
 
 @app.get(
     '/',
@@ -146,38 +167,27 @@ async def index():
     )
 
 
+# ---------------------------------------------------------
+# History page
+# ---------------------------------------------------------
+
 @app.get(
     '/history',
     response_class=HTMLResponse,
 )
 async def history_page():
 
-    template_path = (
+    return (
         TEMPLATES_DIR
         / 'history.html'
-    )
-
-    content = template_path.read_text(
+    ).read_text(
         encoding='utf-8'
     )
 
-    logging.info(
-        'History template: %s',
-        template_path,
-    )
 
-    logging.info(
-        'History template size: %d bytes',
-        len(content.encode('utf-8')),
-    )
-
-    logging.info(
-        'History starts with: %r',
-        content[:200],
-    )
-
-    return content
-
+# ---------------------------------------------------------
+# Translate
+# ---------------------------------------------------------
 
 @app.post('/translate')
 async def translate(
@@ -200,7 +210,9 @@ async def translate(
             detail='Разрешены только FB2 файлы.',
         )
 
-    job_id = uuid.uuid4().hex
+    job_id = (
+        uuid.uuid4().hex
+    )
 
     original_name = Path(
         file.filename
@@ -231,7 +243,9 @@ async def translate(
                 if not chunk:
                     break
 
-                output.write(chunk)
+                output.write(
+                    chunk
+                )
 
         tree = parse_fb2(
             input_path
@@ -289,11 +303,19 @@ async def translate(
             missing_ok=True
         )
 
+        logging.exception(
+            'FB2 processing error'
+        )
+
         raise HTTPException(
             status_code=500,
             detail=f'Ошибка FB2: {exc}',
         )
 
+
+# ---------------------------------------------------------
+# Job status
+# ---------------------------------------------------------
 
 @app.get(
     '/jobs/{job_id}'
@@ -336,17 +358,37 @@ async def job_status(
 
     return {
         'id': job['id'],
+
         'filename': job[
             'original_filename'
         ],
-        'status': job['status'],
+
+        'status': job[
+            'status'
+        ],
+
         'total_blocks': total,
+
         'completed_blocks': completed,
+
         'current_block': job[
             'current_block'
         ],
+
         'progress': progress,
-        'error': job['error'],
+
+        'error': job[
+            'error'
+        ],
+
+        'created_at': job[
+            'created_at'
+        ],
+
+        'updated_at': job[
+            'updated_at'
+        ],
+
         'download_url': (
             f'/jobs/{job_id}/download'
             if job['status']
@@ -355,6 +397,10 @@ async def job_status(
         ),
     }
 
+
+# ---------------------------------------------------------
+# Pause
+# ---------------------------------------------------------
 
 @app.post(
     '/jobs/{job_id}/pause'
@@ -396,6 +442,10 @@ async def pause_job(
     }
 
 
+# ---------------------------------------------------------
+# Resume
+# ---------------------------------------------------------
+
 @app.post(
     '/jobs/{job_id}/resume'
 )
@@ -435,6 +485,10 @@ async def resume_job(
     }
 
 
+# ---------------------------------------------------------
+# Retry
+# ---------------------------------------------------------
+
 @app.post(
     '/jobs/{job_id}/retry'
 )
@@ -473,6 +527,10 @@ async def retry_job(
         'status': 'queued'
     }
 
+
+# ---------------------------------------------------------
+# Download
+# ---------------------------------------------------------
 
 @app.get(
     '/jobs/{job_id}/download'
@@ -528,7 +586,13 @@ async def download(
     )
 
 
-@app.get('/api/history')
+# ---------------------------------------------------------
+# History API
+# ---------------------------------------------------------
+
+@app.get(
+    '/api/history'
+)
 async def history():
 
     jobs = get_jobs(
@@ -586,19 +650,31 @@ async def history():
                     'updated_at'
                 ],
 
+                'error': job[
+                    'error'
+                ],
+
                 'original_reader_url': (
-                    f'/reader/{job["id"]}/original'
+                    f'/reader/'
+                    f'{job["id"]}/'
+                    f'original'
                 ),
 
                 'translated_reader_url': (
-                    f'/reader/{job['id']}/translated'
-                    if job['status'] == 'completed'
+                    f'/reader/'
+                    f'{job["id"]}/'
+                    f'translated'
+                    if job['status']
+                    == 'completed'
                     else None
                 ),
 
                 'download_url': (
-                    f'/jobs/{job['id']}/download'
-                    if job['status'] == 'completed'
+                    f'/jobs/'
+                    f'{job["id"]}/'
+                    f'download'
+                    if job['status']
+                    == 'completed'
                     else None
                 ),
             }
@@ -607,26 +683,35 @@ async def history():
     return result
 
 
+# ---------------------------------------------------------
+# Reader
+# ---------------------------------------------------------
+
 @app.get(
-    '/reader/{job_id}/{book_type}',
+    "/reader/{job_id}/{book_type}",
     response_class=HTMLResponse,
 )
 async def reader(
+    request: Request,
     job_id: str,
     book_type: str,
 ):
-    job = get_job(job_id)
+
+    job = get_job(
+        job_id
+    )
 
     if job is None:
+
         raise HTTPException(
             status_code=404,
-            detail='Задача не найдена.',
+            detail="Задача не найдена.",
         )
 
-    if book_type == 'original':
+    if book_type == "original":
 
         book_path = Path(
-            job['input_path']
+            job["input_path"]
         )
 
         title = (
@@ -634,18 +719,19 @@ async def reader(
             f'{job["original_filename"]}'
         )
 
-    elif book_type == 'translated':
+    elif book_type == "translated":
 
-        if job['status'] != 'completed':
+        if job["status"] != "completed":
+
             raise HTTPException(
                 status_code=400,
                 detail=(
-                    'Перевод ещё не завершён.'
+                    "Перевод ещё не завершён."
                 ),
             )
 
         book_path = Path(
-            job['output_path']
+            job["output_path"]
         )
 
         title = (
@@ -657,36 +743,54 @@ async def reader(
 
         raise HTTPException(
             status_code=400,
-            detail='Неизвестный тип книги.',
+            detail="Неизвестный тип книги.",
         )
 
     if not book_path.exists():
+
         raise HTTPException(
             status_code=404,
-            detail='Файл книги не найден.',
+            detail="Файл книги не найден.",
         )
 
     try:
 
-        return build_reader_html(
+        body = build_reader_html(
             path=book_path,
             job_id=job_id,
             title=title,
             book_type=book_type,
         )
 
+        return templates.TemplateResponse(
+            request=request,
+            name="reader.html",
+            context={
+                "title": title,
+                "body": body,
+                "job_id": job_id,
+                "book_type": book_type,
+            },
+        )
+
     except Exception as exc:
 
         logging.exception(
-            'Reader error for job %s',
+            "Reader error for job %s",
             job_id,
         )
 
         raise HTTPException(
             status_code=500,
-            detail=f'Ошибка чтения FB2: {exc}',
+            detail=(
+                f"Ошибка чтения FB2: {exc}"
+            ),
         )
-    
+
+
+# ---------------------------------------------------------
+# Reader image
+# ---------------------------------------------------------
 
 @app.get(
     '/reader/{job_id}/{book_type}/image/{image_id}'
@@ -696,9 +800,13 @@ async def reader_image(
     book_type: str,
     image_id: str,
 ):
-    job = get_job(job_id)
+
+    job = get_job(
+        job_id
+    )
 
     if job is None:
+
         raise HTTPException(
             status_code=404,
             detail='Задача не найдена.',
@@ -713,9 +821,12 @@ async def reader_image(
     elif book_type == 'translated':
 
         if job['status'] != 'completed':
+
             raise HTTPException(
                 status_code=400,
-                detail='Перевод ещё не завершён.',
+                detail=(
+                    'Перевод ещё не завершён.'
+                ),
             )
 
         book_path = Path(
@@ -730,6 +841,7 @@ async def reader_image(
         )
 
     if not book_path.exists():
+
         raise HTTPException(
             status_code=404,
             detail='FB2 файл не найден.',
@@ -786,7 +898,9 @@ async def reader_image(
 
         raise HTTPException(
             status_code=500,
-            detail='Ошибка загрузки изображения.',
+            detail=(
+                'Ошибка загрузки изображения.'
+            ),
         )
 
     raise HTTPException(
@@ -795,13 +909,18 @@ async def reader_image(
     )
 
 
+# ---------------------------------------------------------
+# Run
+# ---------------------------------------------------------
+
 if __name__ == '__main__':
+
     import uvicorn
 
     uvicorn.run(
         'app.main:app',
         host='0.0.0.0',
-        port=8001,
+        port=8003,
         log_level='debug',
         reload=False,
     )

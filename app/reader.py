@@ -41,11 +41,6 @@ def image_url(
 ):
     """
     Формирует URL изображения FB2.
-
-    Важно:
-    book_type нужен для того, чтобы backend понимал,
-    из какого файла брать изображение:
-    original или translated.
     """
 
     return (
@@ -82,22 +77,34 @@ def render_inline(
         )
 
         if tag == "strong":
-            content = f"<strong>{content}</strong>"
+            content = (
+                f"<strong>{content}</strong>"
+            )
 
         elif tag == "emphasis":
-            content = f"<em>{content}</em>"
+            content = (
+                f"<em>{content}</em>"
+            )
 
         elif tag == "strikethrough":
-            content = f"<del>{content}</del>"
+            content = (
+                f"<del>{content}</del>"
+            )
 
         elif tag == "sub":
-            content = f"<sub>{content}</sub>"
+            content = (
+                f"<sub>{content}</sub>"
+            )
 
         elif tag == "sup":
-            content = f"<sup>{content}</sup>"
+            content = (
+                f"<sup>{content}</sup>"
+            )
 
         elif tag == "code":
-            content = f"<code>{content}</code>"
+            content = (
+                f"<code>{content}</code>"
+            )
 
         elif tag == "a":
             href = child.get("l:href")
@@ -114,7 +121,7 @@ def render_inline(
                 content = (
                     f'<a href="{safe_href}" '
                     f'target="_blank" '
-                    f'rel="noopener">'
+                    f'rel="noopener noreferrer">'
                     f"{content}"
                     f"</a>"
                 )
@@ -138,10 +145,10 @@ def render_inline(
                 )
 
                 content = (
-                    f'<img '
-                    f'class="fb2-image" '
+                    '<img '
+                    'class="fb2-image img-fluid" '
                     f'src="{html.escape(src, quote=True)}" '
-                    f'alt="">'
+                    'alt="">'
                 )
 
         elif tag == "br":
@@ -169,6 +176,7 @@ def render_element(
     tag = local_name(element)
 
     if tag == "section":
+
         content = "".join(
             render_element(
                 child,
@@ -185,6 +193,7 @@ def render_element(
         )
 
     if tag == "title":
+
         content = render_inline(
             element,
             job_id,
@@ -198,6 +207,7 @@ def render_element(
         )
 
     if tag == "subtitle":
+
         content = render_inline(
             element,
             job_id,
@@ -211,6 +221,7 @@ def render_element(
         )
 
     if tag == "p":
+
         content = render_inline(
             element,
             job_id,
@@ -224,6 +235,7 @@ def render_element(
         )
 
     if tag == "annotation":
+
         content = "".join(
             render_element(
                 child,
@@ -240,6 +252,7 @@ def render_element(
         )
 
     if tag == "epigraph":
+
         content = "".join(
             render_element(
                 child,
@@ -250,12 +263,14 @@ def render_element(
         )
 
         return (
-            '<blockquote class="fb2-epigraph">'
+            '<blockquote '
+            'class="fb2-epigraph">'
             f"{content}"
             "</blockquote>"
         )
 
     if tag == "cite":
+
         content = "".join(
             render_element(
                 child,
@@ -266,12 +281,14 @@ def render_element(
         )
 
         return (
-            '<blockquote class="fb2-cite">'
+            '<blockquote '
+            'class="fb2-cite">'
             f"{content}"
             "</blockquote>"
         )
 
     if tag == "poem":
+
         content = "".join(
             render_element(
                 child,
@@ -288,6 +305,7 @@ def render_element(
         )
 
     if tag == "stanza":
+
         content = "".join(
             render_element(
                 child,
@@ -304,6 +322,7 @@ def render_element(
         )
 
     if tag == "v":
+
         content = render_inline(
             element,
             job_id,
@@ -317,6 +336,7 @@ def render_element(
         )
 
     if tag == "text-author":
+
         content = render_inline(
             element,
             job_id,
@@ -330,6 +350,7 @@ def render_element(
         )
 
     if tag == "date":
+
         content = render_inline(
             element,
             job_id,
@@ -343,9 +364,12 @@ def render_element(
         )
 
     if tag == "empty-line":
-        return '<div class="fb2-empty-line"></div>'
+        return (
+            '<div class="fb2-empty-line"></div>'
+        )
 
     if tag == "image":
+
         href = (
             element.get(
                 "{http://www.w3.org/1999/xlink}href"
@@ -367,14 +391,16 @@ def render_element(
 
         return (
             '<div class="fb2-image-wrapper">'
-            f'<img class="fb2-image" '
+            f'<img '
+            f'class="fb2-image img-fluid" '
             f'src="{html.escape(src, quote=True)}" '
             f'alt="">'
             "</div>"
         )
 
-    # Если это неизвестный контейнер —
-    # просто сохраняем его содержимое.
+    # Неизвестный контейнер:
+    # сохраняем его содержимое.
+
     return "".join(
         render_element(
             child,
@@ -392,11 +418,11 @@ def build_reader_html(
     book_type: str,
 ):
     """
-    Строит HTML-читалку для FB2.
+    Читает FB2 и возвращает HTML-содержимое книги.
 
     book_type:
-        original   — оригинальный FB2
-        translated — переведённый FB2
+        original
+        translated
     """
 
     if book_type not in {
@@ -428,6 +454,7 @@ def build_reader_html(
             continue
 
         for child in element:
+
             body_parts.append(
                 render_element(
                     child,
@@ -438,333 +465,4 @@ def build_reader_html(
 
         break
 
-    body = "".join(body_parts)
-
-    return f"""
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-
-<meta charset="UTF-8">
-
-<meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
->
-
-<title>{html.escape(title)}</title>
-
-<style>
-
-* {{
-    box-sizing: border-box;
-}}
-
-html {{
-    background: #e5e7eb;
-}}
-
-body {{
-    margin: 0;
-
-    color: #202124;
-
-    background: #e5e7eb;
-
-    font-family:
-        Georgia,
-        "Times New Roman",
-        serif;
-
-    line-height: 1.75;
-}}
-
-.reader-header {{
-    position: sticky;
-
-    top: 0;
-
-    z-index: 100;
-
-    background: rgba(
-        255,
-        255,
-        255,
-        0.96
-    );
-
-    backdrop-filter: blur(10px);
-
-    border-bottom:
-        1px solid #ddd;
-
-    padding: 10px 20px;
-
-    display: flex;
-
-    align-items: center;
-
-    justify-content: space-between;
-
-    gap: 15px;
-}}
-
-.reader-header a {{
-    color: #2563eb;
-
-    text-decoration: none;
-
-    font-family: Arial, sans-serif;
-
-    font-size: 14px;
-}}
-
-.reader-header a:hover {{
-    text-decoration: underline;
-}}
-
-.reader-title {{
-    font-family: Arial, sans-serif;
-
-    font-size: 14px;
-
-    color: #555;
-
-    overflow: hidden;
-
-    white-space: nowrap;
-
-    text-overflow: ellipsis;
-}}
-
-.reader {{
-    max-width: 850px;
-
-    margin: 30px auto;
-
-    padding:
-        50px
-        70px;
-
-    background: white;
-
-    min-height: calc(100vh - 100px);
-
-    box-shadow:
-        0 3px 20px
-        rgba(
-            0,
-            0,
-            0,
-            0.10
-        );
-}}
-
-.fb2-section {{
-    margin-bottom: 30px;
-}}
-
-.fb2-title {{
-    margin:
-        40px
-        0
-        25px;
-
-    text-align: center;
-
-    line-height: 1.3;
-
-    font-size: 28px;
-}}
-
-.fb2-subtitle {{
-    margin:
-        30px
-        0
-        15px;
-
-    line-height: 1.4;
-
-    font-size: 21px;
-}}
-
-.fb2-paragraph {{
-    margin:
-        0
-        0
-        1em;
-
-    text-align: justify;
-
-    text-indent: 1.5em;
-}}
-
-.fb2-annotation {{
-    margin:
-        30px
-        0;
-
-    padding:
-        20px 25px;
-
-    background: #f7f7f7;
-
-    border-left:
-        4px solid #aaa;
-}}
-
-.fb2-epigraph,
-.fb2-cite {{
-    margin:
-        25px
-        40px;
-
-    padding-left:
-        20px;
-
-    border-left:
-        3px solid #bbb;
-
-    color: #555;
-
-    font-style: italic;
-}}
-
-.fb2-poem {{
-    margin:
-        30px
-        20px;
-
-    text-align: left;
-}}
-
-.fb2-stanza {{
-    margin-bottom: 20px;
-}}
-
-.fb2-verse {{
-    margin: 2px 0;
-}}
-
-.fb2-author {{
-    margin-top: 10px;
-
-    text-align: right;
-
-    font-style: italic;
-}}
-
-.fb2-date {{
-    margin-top: 10px;
-
-    text-align: right;
-}}
-
-.fb2-empty-line {{
-    height: 1em;
-}}
-
-.fb2-image-wrapper {{
-    margin:
-        30px
-        0;
-
-    text-align: center;
-}}
-
-.fb2-image {{
-    max-width: 100%;
-
-    height: auto;
-
-    display: inline-block;
-}}
-
-a {{
-    color: #2563eb;
-}}
-
-code {{
-    font-family:
-        Consolas,
-        monospace;
-
-    background: #f3f4f6;
-
-    padding: 2px 5px;
-
-    border-radius: 4px;
-}}
-
-strong {{
-    font-weight: 700;
-}}
-
-em {{
-    font-style: italic;
-}}
-
-del {{
-    text-decoration: line-through;
-}}
-
-@media (max-width: 700px) {{
-
-    .reader {{
-        margin: 0;
-
-        padding:
-            30px
-            20px;
-
-        min-height: 100vh;
-
-        box-shadow: none;
-    }}
-
-    .fb2-title {{
-        font-size: 24px;
-    }}
-
-    .fb2-paragraph {{
-        text-align: left;
-
-        text-indent: 1.2em;
-    }}
-
-    .fb2-epigraph,
-    .fb2-cite {{
-        margin-left: 10px;
-
-        margin-right: 10px;
-    }}
-
-}}
-
-</style>
-
-</head>
-
-<body>
-
-<header class="reader-header">
-
-    <a href="/history">
-        ← История
-    </a>
-
-    <div class="reader-title">
-        {html.escape(title)}
-    </div>
-
-</header>
-
-<main class="reader">
-
-{body}
-
-</main>
-
-</body>
-</html>
-"""
+    return "".join(body_parts)

@@ -3,30 +3,36 @@ import logging
 from pathlib import Path
 
 from app.database import (
+    claim_job_finishing,
     claim_next_block,
-    fail_block,
-    get_job,
-    get_next_pending_job,
+    get_block_counts,
     get_completed_translations,
+    get_job,
+    get_job_for_worker,
+    mark_job_completed,
+    mark_job_failed,
     save_translated_block,
-    update_job,
-    get_connection,
+    fail_block,
+    restore_completed_job_to_processing,
 )
 
 from app.fb2 import (
     build_translated_fb2,
     split_text,
 )
-from app.setting import MAX_CONCURRENT_REQUESTS, WORKER_COUNT
+
+from app.setting import (
+    MAX_CONCURRENT_REQUESTS,
+    WORKER_COUNT,
+)
 
 from app.translator import (
     GoogleTranslator,
-    TranslationError,
 )
 
 
 logger = logging.getLogger(
-    'worker'
+    "worker"
 )
 
 
@@ -42,8 +48,8 @@ class TranslationWorker:
 
         self.translator = (
             GoogleTranslator(
-                source_language='ru',
-                target_language='en',
+                source_language="ru",
+                target_language="en",
                 max_concurrent=(
                     MAX_CONCURRENT_REQUESTS
                 ),
@@ -51,32 +57,47 @@ class TranslationWorker:
             )
         )
 
+    # =====================================================
+    # Start
+    # =====================================================
+
     async def start(self):
 
         logger.info(
-            'Starting %d translation workers',
+            "Starting %d translation workers",
             WORKER_COUNT,
         )
+
+        self.stop_event.clear()
+
+        self.workers.clear()
 
         for index in range(
             WORKER_COUNT
         ):
+
+            worker_id = index + 1
+
             task = asyncio.create_task(
                 self.worker_loop(
-                    index + 1
+                    worker_id
                 )
             )
 
-            self.workers.append(task)
+            self.workers.append(
+                task
+            )
 
-        # Даем event loop возможность
-        # запустить созданные задачи.
         await asyncio.sleep(0)
+
+    # =====================================================
+    # Stop
+    # =====================================================
 
     async def stop(self):
 
         logger.info(
-            'Stopping translation workers'
+            "Stopping translation workers"
         )
 
         self.stop_event.set()
@@ -88,13 +109,19 @@ class TranslationWorker:
                 return_exceptions=True,
             )
 
+        self.workers.clear()
+
+    # =====================================================
+    # Worker loop
+    # =====================================================
+
     async def worker_loop(
         self,
         worker_id: int,
     ):
 
         logger.info(
-            'Worker %s started',
+            "Worker %s started",
             worker_id,
         )
 
@@ -102,21 +129,25 @@ class TranslationWorker:
 
             try:
 
-                job = (
-                    get_next_pending_job()
+                job = await asyncio.to_thread(
+                    get_job_for_worker,
+                    worker_id,
+                    WORKER_COUNT,
                 )
 
                 if job is None:
 
                     await asyncio.sleep(
-                        1
+                        0.5
                     )
 
                     continue
 
+                job_id = job["id"]
+
                 await self.process_job(
-                    job,
-                    worker_id,
+                    job_id=job_id,
+                    worker_id=worker_id,
                 )
 
             except asyncio.CancelledError:
@@ -126,8 +157,7 @@ class TranslationWorker:
             except Exception:
 
                 logger.exception(
-                    'Worker %s crashed '
-                    'inside loop',
+                    "Worker %s crashed",
                     worker_id,
                 )
 
@@ -136,141 +166,200 @@ class TranslationWorker:
                 )
 
         logger.info(
-            'Worker %s stopped',
+            "Worker %s stopped",
             worker_id,
         )
+
+    # =====================================================
+    # Process job
+    # =====================================================
 
     async def process_job(
         self,
-        job,
-        worker_id,
+        job_id: str,
+        worker_id: int,
     ):
-        job_id = job['id']
-
-        logger.info(
-            'Worker %s processing job %s',
-            worker_id,
-            job_id,
-        )
 
         while not self.stop_event.is_set():
 
-            current_job = get_job(
-                job_id
+            job = await asyncio.to_thread(
+                get_job,
+                job_id,
             )
 
-            if current_job is None:
+            if job is None:
                 return
 
-            if current_job['status'] == 'paused':
-                logger.info(
-                    'Job %s paused',
-                    job_id,
-                )
+            status = job["status"]
 
-                return
+            # -------------------------------------------------
+            # Если job завершает другой worker —
+            # мы освобождаем worker.
+            # -------------------------------------------------
 
-            if current_job['status'] in (
-                'completed',
-                'failed',
+            if status in (
+                "paused",
+                "completed",
+                "failed",
+                "finishing",
             ):
+
                 return
 
-            block = claim_next_block(
-                job_id
+            # -------------------------------------------------
+            # Пытаемся взять block.
+            # -------------------------------------------------
+
+            block = await asyncio.to_thread(
+                claim_next_block,
+                job_id,
             )
 
             if block is not None:
+
                 await self.process_block(
-                    job_id,
-                    block,
+                    job_id=job_id,
+                    block=block,
+                    worker_id=worker_id,
                 )
 
-                continue
+                # -------------------------------------------------
+                # После каждого блока НЕ держим worker
+                # навечно на этой книге.
+                #
+                # Scheduler на следующем цикле
+                # заново распределит workers.
+                # -------------------------------------------------
 
-            # pending блока нет.
+                return
+
+            # -------------------------------------------------
+            # Blocks не взяли.
             #
-            # Но это ещё НЕ означает,
-            # что перевод завершён.
+            # Проверяем реальное состояние.
+            # -------------------------------------------------
 
-            pending = count_blocks_by_status(
+            counts = await asyncio.to_thread(
+                get_block_counts,
                 job_id,
-                'pending',
-            )
-
-            processing = count_blocks_by_status(
-                job_id,
-                'processing',
-            )
-
-            completed = count_blocks_by_status(
-                job_id,
-                'completed',
             )
 
             logger.debug(
-                'Job %s: pending=%s '
-                'processing=%s '
-                'completed=%s',
+                "Job %s: pending=%s "
+                "processing=%s "
+                "completed=%s "
+                "total=%s",
                 job_id,
-                pending,
-                processing,
-                completed,
+                counts["pending"],
+                counts["processing"],
+                counts["completed"],
+                counts["total"],
             )
 
-            # Если есть активные блоки —
-            # другой worker сейчас работает.
-            if processing > 0:
+            # -------------------------------------------------
+            # Ещё есть workers, которые переводят blocks.
+            # -------------------------------------------------
+
+            if counts["processing"] > 0:
+
                 await asyncio.sleep(
                     0.2
                 )
 
                 continue
 
-            # Если всё завершено —
-            # действительно собираем FB2.
+            # -------------------------------------------------
+            # КРИТИЧЕСКИЙ FIX
+            #
+            # Все blocks уже completed.
+            #
+            # Даже если job.status == queued,
+            # пытаемся финализировать.
+            # -------------------------------------------------
+
             if (
-                pending == 0
-                and processing == 0
-                and completed
-                == current_job['total_blocks']
+                counts["pending"] == 0
+                and counts["processing"] == 0
+                and counts["completed"]
+                == counts["total"]
+                and counts["total"] > 0
             ):
+
+                # Если job всё ещё processing,
+                # finish_job сам атомарно заберёт её.
+
+                current_job = await asyncio.to_thread(
+                    get_job,
+                    job_id,
+                )
+
+                if current_job is None:
+                    return
+
+                if current_job["status"] == "queued":
+
+                    # Переводим queued -> processing,
+                    # чтобы claim_job_finishing смог
+                    # атомарно сделать processing -> finishing.
+                    await asyncio.to_thread(
+                        restore_completed_job_to_processing,
+                        job_id,
+                    )
+
                 await self.finish_job(
-                    current_job
+                    job_id,
+                    worker_id,
                 )
 
                 return
 
-            # Нестандартная ситуация.
+            # -------------------------------------------------
+            # Pending есть, но взять block не удалось.
+            # -------------------------------------------------
+
+            if counts["pending"] > 0:
+
+                await asyncio.sleep(
+                    0.1
+                )
+
+                continue
+
             logger.warning(
-                'Job %s has inconsistent state: '
-                'pending=%s processing=%s '
-                'completed=%s total=%s',
+                "Job %s inconsistent state: "
+                "pending=%s processing=%s "
+                "completed=%s total=%s",
                 job_id,
-                pending,
-                processing,
-                completed,
-                current_job['total_blocks'],
+                counts["pending"],
+                counts["processing"],
+                counts["completed"],
+                counts["total"],
             )
 
             await asyncio.sleep(
                 1
             )
 
+    # =====================================================
+    # Process block
+    # =====================================================
+
     async def process_block(
         self,
         job_id,
         block,
+        worker_id,
     ):
 
-        block_id = block['id']
+        block_id = block["id"]
 
-        block_index = (
-            block['block_index']
-        )
+        block_index = block[
+            "block_index"
+        ]
 
         logger.info(
-            'Job %s: block %s started',
+            "Worker %s: Job %s block %s started",
+            worker_id,
             job_id,
             block_index,
         )
@@ -278,7 +367,7 @@ class TranslationWorker:
         try:
 
             chunks = split_text(
-                block['original_text']
+                block["original_text"]
             )
 
             translated_chunks = []
@@ -288,9 +377,13 @@ class TranslationWorker:
                 start=1,
             ):
 
+                if self.stop_event.is_set():
+
+                    raise asyncio.CancelledError
+
                 logger.debug(
-                    'Job %s block %s '
-                    'chunk %s/%s',
+                    "Job %s block %s "
+                    "chunk %s/%s",
                     job_id,
                     block_index,
                     chunk_index,
@@ -307,63 +400,54 @@ class TranslationWorker:
                     translated
                 )
 
-            translated_text = ' '.join(
+            translated_text = " ".join(
                 translated_chunks
             )
 
-            # КЛЮЧЕВОЙ МОМЕНТ:
+            # -------------------------------------------------
+            # Самое важное:
             #
-            # После этого вызова перевод
-            # физически записан в SQLite.
-            #
-            # Если компьютер выключится
-            # через секунду — этот блок
-            # уже не потребуется переводить.
+            # сначала физически сохраняем completed block.
+            # -------------------------------------------------
 
-            save_translated_block(
-                block_id=block_id,
-                job_id=job_id,
-                translated_text=translated_text,
+            saved = await asyncio.to_thread(
+                save_translated_block,
+                block_id,
+                job_id,
+                translated_text,
             )
 
-            job = get_job(
-                job_id
-            )
-
-            if job:
-
-                progress = 0
-
-                if job['total_blocks']:
-
-                    progress = round(
-                        job[
-                            'completed_blocks'
-                        ]
-                        / job[
-                            'total_blocks'
-                        ]
-                        * 100,
-                        2,
-                    )
+            if saved:
 
                 logger.info(
-                    'Job %s: block %s completed '
-                    '(%s%%)',
+                    "Worker %s: Job %s block %s completed",
+                    worker_id,
                     job_id,
                     block_index,
-                    progress,
                 )
 
-        except Exception as exc:
+        except asyncio.CancelledError:
 
-            logger.exception(
-                'Job %s: block %s failed',
+            logger.info(
+                "Worker %s cancelled: "
+                "Job %s block %s",
+                worker_id,
                 job_id,
                 block_index,
             )
 
-            fail_block(
+            raise
+
+        except Exception as exc:
+
+            logger.exception(
+                "Job %s block %s failed",
+                job_id,
+                block_index,
+            )
+
+            await asyncio.to_thread(
+                fail_block,
                 block_id,
                 str(exc),
             )
@@ -372,96 +456,144 @@ class TranslationWorker:
                 1
             )
 
+    # =====================================================
+    # Finish job
+    # =====================================================
+
     async def finish_job(
         self,
-        job,
+        job_id,
+        worker_id,
     ):
 
-        job_id = job['id']
-
-        logger.info(
-            'Job %s: building final FB2',
+        current_job = await asyncio.to_thread(
+            get_job,
             job_id,
         )
 
-        translations = (
-            get_completed_translations(
-                job_id
-            )
-        )
+        if current_job is None:
+            return
 
-        if len(translations) != (
-            job['total_blocks']
-        ):
+        # -------------------------------------------------
+        # Если job queued, но все blocks completed,
+        # сначала приводим её к processing.
+        # -------------------------------------------------
 
-            logger.warning(
-                'Job %s: expected %s '
-                'translations, got %s',
+        if current_job["status"] == "queued":
+
+            changed = await asyncio.to_thread(
+                restore_completed_job_to_processing,
                 job_id,
-                job['total_blocks'],
-                len(translations),
             )
+
+            if not changed:
+                return
+
+            current_job = await asyncio.to_thread(
+                get_job,
+                job_id,
+            )
+
+            if current_job is None:
+                return
+
+        if current_job["status"] != "processing":
 
             return
 
+        counts = await asyncio.to_thread(
+            get_block_counts,
+            job_id,
+        )
+
+        if (
+            counts["pending"] != 0
+            or counts["processing"] != 0
+            or counts["completed"]
+            != counts["total"]
+        ):
+
+            return
+
+        # -------------------------------------------------
+        # Только один worker может получить True.
+        # -------------------------------------------------
+
+        claimed = await asyncio.to_thread(
+            claim_job_finishing,
+            job_id,
+        )
+
+        if not claimed:
+
+            return
+
+        logger.info(
+            "Worker %s: Job %s is finishing",
+            worker_id,
+            job_id,
+        )
+
         try:
 
-            build_translated_fb2(
+            translations = (
+                await asyncio.to_thread(
+                    get_completed_translations,
+                    job_id,
+                )
+            )
+
+            total_blocks = (
+                current_job[
+                    "total_blocks"
+                ]
+            )
+
+            if len(translations) != total_blocks:
+
+                raise RuntimeError(
+                    "Количество переводов "
+                    "не совпадает с количеством "
+                    "блоков: "
+                    f"{len(translations)} / "
+                    f"{total_blocks}"
+                )
+
+            await asyncio.to_thread(
+                build_translated_fb2,
                 input_path=Path(
-                    job['input_path']
+                    current_job["input_path"]
                 ),
                 output_path=Path(
-                    job['output_path']
+                    current_job["output_path"]
                 ),
                 translations=translations,
             )
 
-            update_job(
+            completed = await asyncio.to_thread(
+                mark_job_completed,
                 job_id,
-                status='completed',
-                completed_blocks=(
-                    job['total_blocks']
-                ),
             )
 
-            logger.info(
-                'Job %s completed: %s',
-                job_id,
-                job['output_path'],
-            )
+            if completed:
+
+                logger.info(
+                    "Job %s completed: %s",
+                    job_id,
+                    current_job[
+                        "output_path"
+                    ],
+                )
 
         except Exception as exc:
 
             logger.exception(
-                'Job %s: final FB2 build failed',
+                "Job %s final FB2 build failed",
                 job_id,
             )
 
-            update_job(
+            await asyncio.to_thread(
+                mark_job_failed,
                 job_id,
-                status='failed',
-                error=str(exc),
+                str(exc),
             )
-
-def count_blocks_by_status(
-    job_id: str,
-    status: str,
-):
-    connection = get_connection()
-
-    row = connection.execute(
-        """
-        SELECT COUNT(*) AS count
-        FROM blocks
-        WHERE job_id = ?
-          AND status = ?
-        """,
-        (
-            job_id,
-            status,
-        ),
-    ).fetchone()
-
-    connection.close()
-
-    return row['count']

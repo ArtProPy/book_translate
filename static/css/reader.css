@@ -1,0 +1,610 @@
+/*
+ * =========================================================
+ * ОСНОВНЫЕ ПЕРЕМЕННЫЕ
+ * =========================================================
+ */
+
+:root {
+
+    --reader-bg: #111827;
+
+    --reader-book-bg: #1f2937;
+
+    --reader-text: #e5e7eb;
+
+    --reader-muted: #9ca3af;
+
+    --reader-border: #374151;
+
+    --reader-link: #60a5fa;
+
+    --reader-code-bg: #111827;
+
+    --reader-annotation-bg: #374151;
+
+    --reader-shadow:
+        0 0.25rem 1.25rem
+        rgba(0, 0, 0, 0.35);
+}
+
+
+/*
+ * =========================================================
+ * ДНЕВНАЯ ТЕМА
+ * =========================================================
+ */
+
+body.theme-day {
+
+    --reader-bg: #e9ecef;
+
+    --reader-book-bg: #ffffff;
+
+    --reader-text: #212529;
+
+    --reader-muted: #6c757d;
+
+    --reader-border: #dee2e6;
+
+    --reader-link: #0d6efd;
+
+    --reader-code-bg: #f1f3f5;
+
+    --reader-annotation-bg: #f8f9fa;
+
+    --reader-shadow:
+        0 0.25rem 1.25rem
+        rgba(0, 0, 0, 0.08);
+}
+
+
+/*
+ * =========================================================
+ * ОБЩАЯ СТРАНИЦА
+ * =========================================================
+ */
+
+html,
+body {
+
+    min-height: 100%;
+
+}
+
+
+body {
+
+    margin: 0;
+
+    background: var(--reader-bg);
+
+    color: var(--reader-text);
+
+    transition:
+        background-color 0.25s ease,
+        color 0.25s ease;
+}
+
+
+/*
+ * =========================================================
+ * ВЕРХНЯЯ ПАНЕЛЬ
+ * =========================================================
+ */
+
+.reader-header {
+
+    position: sticky;
+
+    top: 0;
+
+    z-index: 1000;
+
+    background:
+        color-mix(
+            in srgb,
+            var(--reader-book-bg) 96%,
+            transparent
+        );
+
+    backdrop-filter: blur(10px);
+
+    border-color:
+        var(--reader-border) !important;
+
+}
+
+
+.reader-title {
+
+    max-width: 60%;
+
+    color: var(--reader-muted);
+
+    font-size: 0.9rem;
+
+}
+
+
+/*
+ * Кнопка переключения темы
+ */
+
+#themeToggle {
+
+    min-width: 42px;
+
+}
+
+
+/*
+ * =========================================================
+ * ОБЛАСТЬ КНИГИ
+ * =========================================================
+ */
+
+.reader-page {
+
+    padding:
+        2rem
+        0
+        4rem;
+
+}
+
+
+.reader-book {
+
+    max-width: 850px;
+
+    padding:
+        3.5rem
+        4.5rem;
+
+    background: var(--reader-book-bg);
+
+    color: var(--reader-text);
+
+    border-radius: 0.5rem;
+
+    box-shadow: var(--reader-shadow);
+
+    font-family:
+        Georgia,
+        "Times New Roman",
+        serif;
+
+    font-size: 1.08rem;
+
+    line-height: 1.75;
+
+    transition:
+        background-color 0.25s ease,
+        color 0.25s ease;
+
+}
+
+
+/*
+ * =========================================================
+ * ЗАГОЛОВКИ
+ * =========================================================
+ */
+
+.fb2-title {
+
+    margin:
+        2.5rem
+        0
+        1.5rem;
+
+    text-align: center;
+
+    line-height: 1.3;
+
+    font-size: 1.75rem;
+
+    font-weight: 700;
+
+}
+
+
+.fb2-subtitle {
+
+    margin:
+        2rem
+        0
+        1rem;
+
+    line-height: 1.4;
+
+    font-size: 1.3rem;
+
+    font-weight: 600;
+
+}
+
+
+/*
+ * =========================================================
+ * ПАРАГРАФЫ
+ * =========================================================
+ */
+
+.fb2-paragraph {
+
+    margin:
+        0
+        0
+        1rem;
+
+    text-align: justify;
+
+    text-indent: 1.5em;
+
+}
+
+
+/*
+ * =========================================================
+ * АННОТАЦИЯ
+ * =========================================================
+ */
+
+.fb2-annotation {
+
+    margin:
+        2rem
+        0;
+
+    padding:
+        1.25rem
+        1.5rem;
+
+    background:
+        var(--reader-annotation-bg);
+
+    border-left:
+        4px solid
+        var(--reader-muted);
+
+    border-radius:
+        0.25rem;
+
+}
+
+
+/*
+ * =========================================================
+ * ЦИТАТЫ
+ * =========================================================
+ */
+
+.fb2-epigraph,
+.fb2-cite {
+
+    margin:
+        1.75rem
+        2.5rem;
+
+    padding-left:
+        1.25rem;
+
+    border-left:
+        3px solid
+        var(--reader-muted);
+
+    color:
+        var(--reader-muted);
+
+    font-style: italic;
+
+}
+
+
+/*
+ * =========================================================
+ * СТИХИ
+ * =========================================================
+ */
+
+.fb2-poem {
+
+    margin:
+        2rem
+        1.5rem;
+
+    text-align: left;
+
+}
+
+
+.fb2-stanza {
+
+    margin-bottom: 1.25rem;
+
+}
+
+
+.fb2-verse {
+
+    margin:
+        0.15rem
+        0;
+
+}
+
+
+.fb2-author {
+
+    margin-top:
+        0.75rem;
+
+    text-align: right;
+
+    font-style: italic;
+
+}
+
+
+.fb2-date {
+
+    margin-top:
+        0.75rem;
+
+    text-align: right;
+
+}
+
+
+.fb2-empty-line {
+
+    height: 1em;
+
+}
+
+
+/*
+ * =========================================================
+ * ИЗОБРАЖЕНИЯ
+ * =========================================================
+ */
+
+.fb2-image-wrapper {
+
+    margin:
+        2rem
+        0;
+
+    text-align: center;
+
+}
+
+
+.fb2-image {
+
+    max-width: 100%;
+
+    height: auto;
+
+    display: inline-block;
+
+    border-radius:
+        0.25rem;
+
+}
+
+
+/*
+ * =========================================================
+ * ССЫЛКИ
+ * =========================================================
+ */
+
+.reader-book a {
+
+    color:
+        var(--reader-link);
+
+    text-decoration: none;
+
+}
+
+
+.reader-book a:hover {
+
+    text-decoration: underline;
+
+}
+
+
+/*
+ * =========================================================
+ * CODE
+ * =========================================================
+ */
+
+.reader-book code {
+
+    font-family:
+        Consolas,
+        "Courier New",
+        monospace;
+
+    background:
+        var(--reader-code-bg);
+
+    color:
+        var(--reader-text);
+
+    padding:
+        0.15rem
+        0.35rem;
+
+    border-radius:
+        0.25rem;
+
+}
+
+
+/*
+ * =========================================================
+ * МОБИЛЬНЫЕ
+ * =========================================================
+ */
+
+@media (max-width: 767.98px) {
+
+    .reader-page {
+
+        padding:
+            0
+            0
+            2rem;
+
+    }
+
+
+    .reader-book {
+
+        max-width: 100%;
+
+        padding:
+            2rem
+            1.25rem;
+
+        border-radius: 0;
+
+        box-shadow: none;
+
+        font-size: 1rem;
+
+        line-height: 1.7;
+
+    }
+
+
+    .reader-title {
+
+        max-width: 45%;
+
+        font-size: 0.8rem;
+
+    }
+
+
+    .fb2-title {
+
+        margin-top: 2rem;
+
+        font-size: 1.5rem;
+
+    }
+
+
+    .fb2-subtitle {
+
+        font-size: 1.2rem;
+
+    }
+
+
+    .fb2-paragraph {
+
+        text-align: left;
+
+        text-indent: 1.2em;
+
+    }
+
+
+    .fb2-epigraph,
+    .fb2-cite {
+
+        margin-left:
+            0.5rem;
+
+        margin-right:
+            0.5rem;
+
+        padding-left:
+            1rem;
+
+    }
+
+
+    .fb2-poem {
+
+        margin-left:
+            0.5rem;
+
+        margin-right:
+            0.5rem;
+
+    }
+
+}
+
+.reader-page {
+    display: flex;
+    justify-content: center;
+    padding: 30px 15px;
+}
+
+.reader-book {
+    width: min(850px, 100%);
+    margin: 0 auto;
+}
+
+.reader-header {
+    width: 100%;
+
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+
+    background: var(--reader-header-bg);
+
+    backdrop-filter: blur(10px);
+}
+
+.reader-header-inner {
+    width: 100%;
+    max-width: 1100px;
+
+    min-height: 60px;
+
+    margin-left: auto;
+    margin-right: auto;
+
+    padding: 10px 20px;
+
+    display: flex;
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 20px;
+}
+
+.reader-title {
+    flex: 1;
+
+    min-width: 0;
+
+    text-align: center;
+
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+
+    color: var(--reader-muted);
+
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.reader-controls {
+    flex-shrink: 0;
+}

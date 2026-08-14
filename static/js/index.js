@@ -33,27 +33,45 @@ const downloadButton =
 
 
 let selectedFile = null;
+
 let jobId = null;
+
 let pollingTimer = null;
 
+
+// ---------------------------------------------------------
+// File
+// ---------------------------------------------------------
 
 fileInput.addEventListener(
     "change",
     () => {
 
-        if (!fileInput.files.length) {
+        if (
+            !fileInput.files.length
+        ) {
+
             return;
         }
 
-        selectedFile = fileInput.files[0];
+
+        selectedFile =
+            fileInput.files[0];
+
 
         filename.textContent =
             selectedFile.name;
 
-        startButton.disabled = false;
+
+        startButton.disabled =
+            false;
     }
 );
 
+
+// ---------------------------------------------------------
+// Start
+// ---------------------------------------------------------
 
 startButton.addEventListener(
     "click",
@@ -67,65 +85,107 @@ async function startTranslation() {
         return;
     }
 
-    startButton.disabled = true;
 
-    status.className = "status";
+    startButton.disabled =
+        true;
 
-    status.textContent =
-        "Загрузка книги...";
 
     progressContainer.classList.remove(
-        "hidden"
+        "d-none"
     );
+
 
     downloadButton.classList.add(
-        "hidden"
+        "d-none"
     );
 
-    const formData = new FormData();
+
+    pauseButton.classList.add(
+        "d-none"
+    );
+
+
+    resumeButton.classList.add(
+        "d-none"
+    );
+
+
+    progress.classList.remove(
+        "bg-success",
+        "bg-danger"
+    );
+
+
+    showStatus(
+        "Загрузка книги...",
+        "info"
+    );
+
+
+    const formData =
+        new FormData();
+
 
     formData.append(
         "file",
         selectedFile
     );
 
+
     try {
 
-        const response = await fetch(
-            "/translate",
-            {
-                method: "POST",
-                body: formData
-            }
-        );
+        const response =
+            await fetch(
+                "/translate",
+                {
+                    method: "POST",
+                    body: formData
+                }
+            );
+
 
         const data =
             await response.json();
 
+
         if (!response.ok) {
+
             throw new Error(
                 data.detail ||
                 "Ошибка загрузки"
             );
         }
 
-        jobId = data.job_id;
 
-        status.textContent =
-            "Перевод запущен...";
+        jobId =
+            data.job_id;
+
+
+        showStatus(
+            "Перевод запущен...",
+            "primary"
+        );
+
 
         poll();
 
     } catch (error) {
 
-        showError(
-            error.message
+        showStatus(
+            error.message,
+            "danger"
         );
 
-        startButton.disabled = false;
+
+        startButton.disabled =
+            false;
     }
 }
 
+
+// ---------------------------------------------------------
+// Poll
+// ---------------------------------------------------------
 
 async function poll() {
 
@@ -133,58 +193,86 @@ async function poll() {
         return;
     }
 
+
     try {
 
-        const response = await fetch(
-            `/jobs/${encodeURIComponent(jobId)}`
-        );
+        const response =
+            await fetch(
+                `/jobs/${encodeURIComponent(jobId)}`,
+                {
+                    cache: "no-store"
+                }
+            );
+
 
         const job =
             await response.json();
 
+
         if (!response.ok) {
+
             throw new Error(
                 job.detail ||
                 "Ошибка статуса"
             );
         }
 
+
         updateUI(job);
+
 
         if (
             job.status === "completed" ||
             job.status === "failed"
         ) {
+
             return;
         }
 
-        pollingTimer = setTimeout(
-            poll,
-            1000
-        );
+
+        pollingTimer =
+            setTimeout(
+                poll,
+                1000
+            );
 
     } catch (error) {
 
-        console.error(error);
-
-        pollingTimer = setTimeout(
-            poll,
-            3000
+        console.error(
+            error
         );
+
+
+        pollingTimer =
+            setTimeout(
+                poll,
+                3000
+            );
     }
 }
 
 
-function updateUI(job) {
+// ---------------------------------------------------------
+// UI
+// ---------------------------------------------------------
+
+function updateUI(
+    job
+) {
 
     const progressValue =
-        Number(job.progress) || 0;
+        Number(
+            job.progress
+        ) || 0;
+
 
     progress.style.width =
         `${progressValue}%`;
 
+
     progressText.textContent =
         `${progressValue}%`;
+
 
     details.textContent =
         `Обработано ${
@@ -194,199 +282,395 @@ function updateUI(job) {
         } блоков`;
 
 
-    if (job.status === "processing") {
+    // -----------------------------------------------------
+    // Processing
+    // -----------------------------------------------------
 
-        status.className = "status";
+    if (
+        job.status === "processing"
+    ) {
 
-        status.textContent =
-            "Перевод выполняется...";
-
-        pauseButton.classList.remove(
-            "hidden"
+        showStatus(
+            "Перевод выполняется...",
+            "primary"
         );
 
+
+        progress.classList.add(
+            "progress-bar-striped",
+            "progress-bar-animated"
+        );
+
+
+        progress.classList.remove(
+            "bg-success",
+            "bg-danger"
+        );
+
+
+        pauseButton.classList.remove(
+            "d-none"
+        );
+
+
         resumeButton.classList.add(
-            "hidden"
+            "d-none"
         );
     }
 
 
-    if (job.status === "queued") {
+    // -----------------------------------------------------
+    // Queued
+    // -----------------------------------------------------
 
-        status.className = "status";
+    if (
+        job.status === "queued"
+    ) {
 
-        status.textContent =
-            "Ожидание...";
-
-        pauseButton.classList.remove(
-            "hidden"
+        showStatus(
+            "Ожидание...",
+            "secondary"
         );
 
+
+        progress.classList.remove(
+            "progress-bar-animated"
+        );
+
+
+        pauseButton.classList.remove(
+            "d-none"
+        );
+
+
         resumeButton.classList.add(
-            "hidden"
+            "d-none"
         );
     }
 
 
-    if (job.status === "paused") {
+    // -----------------------------------------------------
+    // Finishing
+    // -----------------------------------------------------
 
-        status.className = "status";
+    if (
+        job.status === "finishing"
+    ) {
 
-        status.textContent =
-            "Перевод остановлен.";
+        showStatus(
+            "Формируется итоговый FB2...",
+            "info"
+        );
+
+
+        progress.style.width =
+            "100%";
+
+
+        progressText.textContent =
+            "100%";
+
+
+        progress.classList.remove(
+            "progress-bar-animated"
+        );
+
+
+        progress.classList.remove(
+            "bg-danger"
+        );
+
 
         pauseButton.classList.add(
-            "hidden"
+            "d-none"
         );
+
+
+        resumeButton.classList.add(
+            "d-none"
+        );
+    }
+
+
+    // -----------------------------------------------------
+    // Paused
+    // -----------------------------------------------------
+
+    if (
+        job.status === "paused"
+    ) {
+
+        showStatus(
+            "Перевод остановлен.",
+            "warning"
+        );
+
+
+        progress.classList.remove(
+            "progress-bar-animated"
+        );
+
+
+        pauseButton.classList.add(
+            "d-none"
+        );
+
 
         resumeButton.classList.remove(
-            "hidden"
+            "d-none"
         );
     }
 
 
-    if (job.status === "completed") {
+    // -----------------------------------------------------
+    // Completed
+    // -----------------------------------------------------
 
-        progress.style.width = "100%";
-        progressText.textContent = "100%";
+    if (
+        job.status === "completed"
+    ) {
 
-        status.textContent =
-            "Перевод завершён!";
+        progress.style.width =
+            "100%";
 
-        status.className =
-            "status success";
+
+        progressText.textContent =
+            "100%";
+
+
+        details.textContent =
+            `Обработано ${
+                job.total_blocks || 0
+            } из ${
+                job.total_blocks || 0
+            } блоков`;
+
+
+        progress.classList.remove(
+            "progress-bar-striped",
+            "progress-bar-animated"
+        );
+
+
+        progress.classList.remove(
+            "bg-danger"
+        );
+
+
+        progress.classList.add(
+            "bg-success"
+        );
+
+
+        showStatus(
+            "Перевод завершён!",
+            "success"
+        );
+
 
         pauseButton.classList.add(
-            "hidden"
+            "d-none"
         );
+
 
         resumeButton.classList.add(
-            "hidden"
+            "d-none"
         );
 
-        if (job.download_url) {
+
+        if (
+            job.download_url
+        ) {
 
             downloadButton.href =
                 job.download_url;
 
+
             downloadButton.classList.remove(
-                "hidden"
+                "d-none"
             );
         }
 
-        startButton.disabled = false;
+
+        startButton.disabled =
+            false;
     }
 
 
-    if (job.status === "failed") {
+    // -----------------------------------------------------
+    // Failed
+    // -----------------------------------------------------
 
-        status.textContent =
+    if (
+        job.status === "failed"
+    ) {
+
+        showStatus(
             "Ошибка: " +
             (
                 job.error ||
                 "неизвестная ошибка"
-            );
+            ),
+            "danger"
+        );
 
-        status.className =
-            "status error";
+
+        progress.classList.remove(
+            "progress-bar-striped",
+            "progress-bar-animated"
+        );
+
+
+        progress.classList.remove(
+            "bg-success"
+        );
+
+
+        progress.classList.add(
+            "bg-danger"
+        );
+
 
         pauseButton.classList.add(
-            "hidden"
+            "d-none"
         );
+
 
         resumeButton.classList.add(
-            "hidden"
+            "d-none"
         );
 
-        startButton.disabled = false;
+
+        startButton.disabled =
+            false;
     }
 }
 
 
+// ---------------------------------------------------------
+// Pause
+// ---------------------------------------------------------
+
 pauseButton.addEventListener(
     "click",
-    async () => {
+    pauseTranslation
+);
 
-        if (!jobId) {
-            return;
-        }
 
-        try {
+async function pauseTranslation() {
 
-            const response = await fetch(
+    if (!jobId) {
+        return;
+    }
+
+
+    try {
+
+        const response =
+            await fetch(
                 `/jobs/${encodeURIComponent(jobId)}/pause`,
                 {
                     method: "POST"
                 }
             );
 
-            const data =
-                await response.json();
 
-            if (!response.ok) {
+        const data =
+            await response.json();
 
-                throw new Error(
-                    data.detail ||
-                    "Не удалось остановить перевод."
-                );
-            }
 
-            await poll();
+        if (!response.ok) {
 
-        } catch (error) {
-
-            showError(
-                error.message
+            throw new Error(
+                data.detail ||
+                "Не удалось остановить перевод."
             );
         }
-    }
-);
 
+
+        await poll();
+
+    } catch (error) {
+
+        showStatus(
+            error.message,
+            "danger"
+        );
+    }
+}
+
+
+// ---------------------------------------------------------
+// Resume
+// ---------------------------------------------------------
 
 resumeButton.addEventListener(
     "click",
-    async () => {
+    resumeTranslation
+);
 
-        if (!jobId) {
-            return;
-        }
 
-        try {
+async function resumeTranslation() {
 
-            const response = await fetch(
+    if (!jobId) {
+        return;
+    }
+
+
+    try {
+
+        const response =
+            await fetch(
                 `/jobs/${encodeURIComponent(jobId)}/resume`,
                 {
                     method: "POST"
                 }
             );
 
-            const data =
-                await response.json();
 
-            if (!response.ok) {
+        const data =
+            await response.json();
 
-                throw new Error(
-                    data.detail ||
-                    "Не удалось продолжить перевод."
-                );
-            }
 
-            await poll();
+        if (!response.ok) {
 
-        } catch (error) {
-
-            showError(
-                error.message
+            throw new Error(
+                data.detail ||
+                "Не удалось продолжить перевод."
             );
         }
+
+
+        await poll();
+
+    } catch (error) {
+
+        showStatus(
+            error.message,
+            "danger"
+        );
     }
-);
+}
 
 
-function showError(message) {
+// ---------------------------------------------------------
+// Status
+// ---------------------------------------------------------
 
-    status.textContent = message;
+function showStatus(
+    message,
+    type
+) {
+
+    status.textContent =
+        message;
+
 
     status.className =
-        "status error";
+        `alert alert-${type} mt-4 mb-0`;
+
+
+    status.classList.remove(
+        "d-none"
+    );
 }

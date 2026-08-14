@@ -12,6 +12,15 @@
 
     <title>FB2 Translator</title>
 
+    <!-- Bootstrap 5.3.8 -->
+    <link
+        href="/static/css/bootstrap.min.css"
+        rel="stylesheet"
+        integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+        crossorigin="anonymous"
+    >
+
+    <!-- Наши стили -->
     <link
         rel="stylesheet"
         href="/static/css/index.css"
@@ -21,105 +30,219 @@
 
 <body>
 
-<div class="container">
+<nav class="navbar navbar-expand-lg bg-white border-bottom shadow-sm">
 
-    <h1>
-        📚 FB2 Translator
-    </h1>
-
-    <div class="nav">
-        <a href="/history">
-            История переводов
-        </a>
-    </div>
-
-    <label class="upload">
-
-        <strong>
-            Выбрать FB2
-        </strong>
-
-        <br><br>
-
-        Нажмите или перетащите файл сюда
-
-        <input
-            type="file"
-            id="fileInput"
-            accept=".fb2"
-        >
-
-    </label>
-
-    <div id="filename"></div>
-
-    <button
-        class="start"
-        id="startButton"
-        disabled
-    >
-        Начать перевод
-    </button>
-
-    <div
-        id="progressContainer"
-        class="progress-container hidden"
-    >
-
-        <div class="progress-bar">
-
-            <div
-                id="progress"
-                class="progress"
-            ></div>
-
-        </div>
-
-        <div
-            id="progressText"
-            class="progress-text"
-        >
-            0%
-        </div>
-
-        <div
-            id="details"
-            class="details"
-        ></div>
-
-        <div class="buttons">
-
-            <button
-                id="pauseButton"
-                class="pause"
-            >
-                Остановить
-            </button>
-
-            <button
-                id="resumeButton"
-                class="resume hidden"
-            >
-                Продолжить
-            </button>
-
-        </div>
+    <div class="container">
 
         <a
-            id="downloadButton"
-            class="download hidden"
+            class="navbar-brand fw-bold"
+            href="/"
         >
-            Скачать FB2
+            📚 FB2 Translator
         </a>
+
+        <div class="navbar-nav ms-auto">
+
+            <a
+                class="nav-link"
+                href="/history"
+            >
+                История переводов
+            </a>
+
+        </div>
 
     </div>
 
-    <div
-        id="status"
-        class="status"
-    ></div>
+</nav>
 
-</div>
+
+<main class="main-background">
+
+    <div class="container py-5">
+
+        <div class="row justify-content-center">
+
+            <div class="col-12 col-lg-8 col-xl-7">
+
+                <div class="card translator-card border-0 shadow-lg">
+
+                    <div class="card-body p-4 p-md-5">
+
+                        <div class="text-center mb-4">
+
+                            <div class="display-4 mb-3">
+                                📚
+                            </div>
+
+                            <h1 class="h2 fw-bold mb-2">
+                                Перевод FB2
+                            </h1>
+
+                            <p class="text-secondary mb-0">
+                                Загрузите книгу и запустите перевод
+                            </p>
+
+                        </div>
+
+
+                        <!-- Загрузка файла -->
+
+                        <label
+                            for="fileInput"
+                            class="upload-area"
+                        >
+
+                            <div class="upload-icon">
+                                📖
+                            </div>
+
+                            <div class="fw-semibold fs-5">
+                                Выбрать FB2-файл
+                            </div>
+
+                            <div class="text-secondary mt-2">
+                                Нажмите сюда или перетащите файл
+                            </div>
+
+                            <div class="small text-secondary mt-2">
+                                Поддерживаются только файлы .fb2
+                            </div>
+
+                            <input
+                                type="file"
+                                id="fileInput"
+                                accept=".fb2"
+                                class="d-none"
+                            >
+
+                        </label>
+
+
+                        <!-- Имя файла -->
+
+                        <div
+                            id="filename"
+                            class="text-center mt-3 fw-semibold text-primary"
+                        ></div>
+
+
+                        <!-- Кнопка запуска -->
+
+                        <button
+                            id="startButton"
+                            class="btn btn-primary btn-lg w-100 mt-3"
+                            disabled
+                        >
+                            🚀 Начать перевод
+                        </button>
+
+
+                        <!-- Прогресс -->
+
+                        <div
+                            id="progressContainer"
+                            class="mt-5 d-none"
+                        >
+
+                            <div class="d-flex justify-content-between mb-2">
+
+                                <span class="fw-semibold">
+                                    Прогресс перевода
+                                </span>
+
+                                <span
+                                    id="progressText"
+                                    class="fw-bold text-primary"
+                                >
+                                    0%
+                                </span>
+
+                            </div>
+
+
+                            <div
+                                class="progress"
+                                role="progressbar"
+                                style="height: 24px"
+                            >
+
+                                <div
+                                    id="progress"
+                                    class="progress-bar progress-bar-striped progress-bar-animated"
+                                    style="width: 0%"
+                                ></div>
+
+                            </div>
+
+
+                            <div
+                                id="details"
+                                class="text-center text-secondary mt-2"
+                            ></div>
+
+
+                            <!-- Управление -->
+
+                            <div class="row g-2 mt-3">
+
+                                <div class="col-12 col-md-6">
+
+                                    <button
+                                        id="pauseButton"
+                                        class="btn btn-warning w-100"
+                                    >
+                                        ⏸ Остановить
+                                    </button>
+
+                                </div>
+
+                                <div class="col-12 col-md-6">
+
+                                    <button
+                                        id="resumeButton"
+                                        class="btn btn-success w-100 d-none"
+                                    >
+                                        ▶ Продолжить
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- Скачать -->
+
+                            <a
+                                id="downloadButton"
+                                class="btn btn-success btn-lg w-100 mt-3 d-none"
+                            >
+                                ⬇ Скачать FB2
+                            </a>
+
+                        </div>
+
+
+                        <!-- Статус -->
+
+                        <div
+                            id="status"
+                            class="alert mt-4 mb-0 d-none"
+                            role="alert"
+                        ></div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</main>
+
 
 <script src="/static/js/index.js"></script>
 

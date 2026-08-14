@@ -1,23 +1,45 @@
+const historyContainer =
+    document.getElementById("history");
+
+const refreshButton =
+    document.getElementById("refreshButton");
+
+
+const HISTORY_POLL_INTERVAL = 3000;
+
+const SPEED_SAMPLES = 10;
+
+
+// ---------------------------------------------------------
+// Runtime statistics
+// ---------------------------------------------------------
+
+const speedHistory =
+    new Map();
+
+
+// ---------------------------------------------------------
+// Load history
+// ---------------------------------------------------------
+
 async function loadHistory() {
 
-    const container =
-        document.getElementById("history");
+    if (refreshButton) {
+
+        refreshButton.disabled = true;
+    }
+
 
     try {
 
-        console.log("LOAD HISTORY");
+        const response =
+            await fetch(
+                "/api/history",
+                {
+                    cache: "no-store"
+                }
+            );
 
-        const response = await fetch(
-            "/api/history",
-            {
-                cache: "no-store"
-            }
-        );
-
-        console.log(
-            "RESPONSE:",
-            response.status
-        );
 
         if (!response.ok) {
 
@@ -26,33 +48,67 @@ async function loadHistory() {
             );
         }
 
+
         const jobs =
             await response.json();
 
-        console.log(
-            "JOBS:",
-            jobs
-        );
 
         if (
             !Array.isArray(jobs) ||
             jobs.length === 0
         ) {
 
-            container.innerHTML =
-                `
-                <div class="empty">
-                    Переводов пока нет.
-                </div>
-                `;
+            if (historyContainer) {
+
+                historyContainer.innerHTML =
+                    `
+                    <div class="card border-0 shadow-sm">
+
+                        <div class="card-body text-center py-5">
+
+                            <div class="display-5 mb-3">
+                                📚
+                            </div>
+
+                            <h2 class="h5">
+                                Переводов пока нет
+                            </h2>
+
+                            <p class="text-secondary">
+                                Загрузите первую книгу,
+                                чтобы начать перевод.
+                            </p>
+
+                            <a
+                                href="/"
+                                class="btn btn-primary"
+                            >
+                                Начать перевод
+                            </a>
+
+                        </div>
+
+                    </div>
+                    `;
+            }
 
             return;
         }
 
-        container.innerHTML =
-            jobs
-                .map(createJob)
-                .join("");
+
+        jobs.forEach(
+            updateSpeedHistory
+        );
+
+
+        if (historyContainer) {
+
+            historyContainer.innerHTML =
+                jobs
+                    .map(createJob)
+                    .join("");
+        }
+
 
     } catch (error) {
 
@@ -61,31 +117,337 @@ async function loadHistory() {
             error
         );
 
-        container.innerHTML =
-            `
-            <div class="error-box">
-                Не удалось загрузить историю.
-                <br><br>
-                ${escapeHtml(error.message)}
-            </div>
-            `;
+
+        if (historyContainer) {
+
+            historyContainer.innerHTML =
+                `
+                <div
+                    class="alert alert-danger"
+                    role="alert"
+                >
+
+                    <div class="fw-bold">
+                        Не удалось загрузить историю.
+                    </div>
+
+                    <div class="mt-2">
+                        ${escapeHtml(error.message)}
+                    </div>
+
+                </div>
+                `;
+        }
+
+    } finally {
+
+        if (refreshButton) {
+
+            refreshButton.disabled = false;
+        }
     }
 }
 
 
+// ---------------------------------------------------------
+// Speed
+// ---------------------------------------------------------
+
+function updateSpeedHistory(job) {
+
+    if (!job || !job.id) {
+        return;
+    }
+
+
+    const completed =
+        Number(
+            job.completed_blocks
+        ) || 0;
+
+
+    const now =
+        Date.now();
+
+
+    let state =
+        speedHistory.get(
+            job.id
+        );
+
+
+    if (!state) {
+
+        speedHistory.set(
+            job.id,
+            {
+                completed,
+                time: now,
+                samples: []
+            }
+        );
+
+        return;
+    }
+
+
+    const deltaBlocks =
+        completed -
+        state.completed;
+
+
+    const deltaSeconds =
+        (
+            now -
+            state.time
+        ) / 1000;
+
+
+    if (
+        deltaBlocks > 0 &&
+        deltaSeconds > 0
+    ) {
+
+        const speed =
+            deltaBlocks /
+            deltaSeconds;
+
+
+        if (
+            Number.isFinite(speed) &&
+            speed > 0
+        ) {
+
+            state.samples.push(
+                speed
+            );
+
+
+            if (
+                state.samples.length >
+                SPEED_SAMPLES
+            ) {
+
+                state.samples.shift();
+            }
+        }
+    }
+
+
+    state.completed =
+        completed;
+
+    state.time =
+        now;
+}
+
+
+function getAverageSpeed(
+    jobId
+) {
+
+    const state =
+        speedHistory.get(
+            jobId
+        );
+
+
+    if (
+        !state ||
+        !state.samples.length
+    ) {
+
+        return null;
+    }
+
+
+    const samples =
+        state.samples;
+
+
+    const sum =
+        samples.reduce(
+            (
+                total,
+                value
+            ) => total + value,
+            0
+        );
+
+
+    return (
+        sum /
+        samples.length
+    );
+}
+
+
+// ---------------------------------------------------------
+// ETA
+// ---------------------------------------------------------
+
+function getRemainingTimeText(
+    job
+) {
+
+    const total =
+        Number(
+            job.total_blocks
+        ) || 0;
+
+
+    const completed =
+        Number(
+            job.completed_blocks
+        ) || 0;
+
+
+    const remaining =
+        Math.max(
+            0,
+            total - completed
+        );
+
+
+    if (remaining <= 0) {
+
+        return "завершается...";
+    }
+
+
+    const speed =
+        getAverageSpeed(
+            job.id
+        );
+
+
+    if (
+        !speed ||
+        speed <= 0 ||
+        !Number.isFinite(speed)
+    ) {
+
+        return "рассчитывается...";
+    }
+
+
+    const seconds =
+        remaining /
+        speed;
+
+
+    return formatDuration(
+        seconds
+    );
+}
+
+
+function formatDuration(
+    totalSeconds
+) {
+
+    let seconds =
+        Math.max(
+            0,
+            Math.round(
+                totalSeconds
+            )
+        );
+
+
+    if (
+        !Number.isFinite(seconds)
+    ) {
+
+        return "рассчитывается...";
+    }
+
+
+    if (seconds < 60) {
+
+        return "менее минуты";
+    }
+
+
+    const days =
+        Math.floor(
+            seconds / 86400
+        );
+
+    seconds %= 86400;
+
+
+    const hours =
+        Math.floor(
+            seconds / 3600
+        );
+
+    seconds %= 3600;
+
+
+    const minutes =
+        Math.floor(
+            seconds / 60
+        );
+
+
+    if (days > 0) {
+
+        return (
+            `${days} д ` +
+            `${hours} ч`
+        );
+    }
+
+
+    if (hours > 0) {
+
+        return (
+            `${hours} ч ` +
+            `${minutes} мин`
+        );
+    }
+
+
+    return `${minutes} мин`;
+}
+
+
+// ---------------------------------------------------------
+// Job card
+// ---------------------------------------------------------
+
 function createJob(job) {
 
     const progress =
-        Number(job.progress) || 0;
+        Math.min(
+            100,
+            Math.max(
+                0,
+                Number(job.progress) || 0
+            )
+        );
+
 
     const completedBlocks =
-        Number(job.completed_blocks) || 0;
+        Number(
+            job.completed_blocks
+        ) || 0;
+
 
     const totalBlocks =
-        Number(job.total_blocks) || 0;
+        Number(
+            job.total_blocks
+        ) || 0;
 
 
-    let controlButtons = "";
+    const status =
+        getStatusInfo(
+            job.status
+        );
+
+
+    let controls = "";
 
 
     if (
@@ -93,40 +455,34 @@ function createJob(job) {
         job.status === "queued"
     ) {
 
-        controlButtons =
+        controls =
             `
-            <div class="buttons">
-
-                <button
-                    class="pause"
-                    data-action="pause"
-                    data-job-id="${escapeAttribute(job.id)}"
-                >
-                    Остановить
-                </button>
-
-            </div>
+            <button
+                type="button"
+                class="btn btn-warning"
+                data-action="pause"
+                data-job-id="${escapeAttribute(job.id)}"
+            >
+                ⏸ Остановить
+            </button>
             `;
     }
 
 
-    else if (
+    if (
         job.status === "paused"
     ) {
 
-        controlButtons =
+        controls =
             `
-            <div class="buttons">
-
-                <button
-                    class="resume"
-                    data-action="resume"
-                    data-job-id="${escapeAttribute(job.id)}"
-                >
-                    Продолжить
-                </button>
-
-            </div>
+            <button
+                type="button"
+                class="btn btn-success"
+                data-action="resume"
+                data-job-id="${escapeAttribute(job.id)}"
+            >
+                ▶ Продолжить
+            </button>
             `;
     }
 
@@ -139,10 +495,10 @@ function createJob(job) {
         readerButtons +=
             `
             <a
-                class="action-button reader-button"
                 href="${escapeAttribute(job.original_reader_url)}"
+                class="btn btn-outline-primary"
             >
-                📖 Читать оригинал
+                📖 Оригинал
             </a>
             `;
     }
@@ -156,8 +512,8 @@ function createJob(job) {
         readerButtons +=
             `
             <a
-                class="action-button reader-button"
                 href="${escapeAttribute(job.translated_reader_url)}"
+                class="btn btn-primary"
             >
                 📖 Читать перевод
             </a>
@@ -165,51 +521,20 @@ function createJob(job) {
     }
 
 
-    if (readerButtons) {
-
-        readerButtons =
-            `
-            <div class="reader-buttons">
-                ${readerButtons}
-            </div>
-            `;
-    }
-
-
-    let download = "";
-
-
     if (
         job.status === "completed" &&
         job.download_url
     ) {
 
-        download =
+        readerButtons +=
             `
-            <div class="download-wrapper">
-
-                <a
-                    class="action-button download"
-                    href="${escapeAttribute(job.download_url)}"
-                >
-                    Скачать FB2
-                </a>
-
-            </div>
+            <a
+                href="${escapeAttribute(job.download_url)}"
+                class="btn btn-success"
+            >
+                ⬇ Скачать FB2
+            </a>
             `;
-    }
-
-
-    let statusClass = "";
-
-
-    if (job.status === "completed") {
-        statusClass = "completed";
-    }
-
-
-    if (job.status === "failed") {
-        statusClass = "failed";
     }
 
 
@@ -217,87 +542,402 @@ function createJob(job) {
 
 
     if (
-        job.status === "processing" ||
-        job.status === "queued"
+        job.status === "processing"
     ) {
 
         estimate =
             `
-            <div
-                class="estimate"
-                data-job-id="${escapeAttribute(job.id)}"
-            >
-                Оценка времени: рассчитывается...
+            <div class="small text-secondary mt-2">
+                ⏱ Осталось примерно:
+                <strong>
+                    ${escapeHtml(
+                        getRemainingTimeText(job)
+                    )}
+                </strong>
             </div>
             `;
     }
 
 
-    const safeProgress =
-        Math.min(
-            100,
-            Math.max(
-                0,
-                progress
-            )
-        );
+    if (
+        job.status === "queued"
+    ) {
+
+        estimate =
+            `
+            <div class="small text-secondary mt-2">
+                ⏱ Ожидание запуска.
+            </div>
+            `;
+    }
+
+
+    if (
+        job.status === "finishing"
+    ) {
+
+        estimate =
+            `
+            <div class="small text-primary mt-2">
+                ⏳ Формируется итоговый FB2...
+            </div>
+            `;
+    }
+
+
+    if (
+        job.status === "paused"
+    ) {
+
+        estimate =
+            `
+            <div class="small text-secondary mt-2">
+                ⏸ Перевод остановлен.
+            </div>
+            `;
+    }
+
+
+    if (
+        job.status === "completed"
+    ) {
+
+        estimate =
+            `
+            <div class="small text-success mt-2">
+                ✓ Перевод завершён
+            </div>
+            `;
+    }
+
+
+    if (
+        job.status === "failed"
+    ) {
+
+        estimate =
+            `
+            <div class="small text-danger mt-2">
+                ✕ Перевод завершился с ошибкой.
+            </div>
+            `;
+    }
 
 
     return `
-        <div class="job">
+        <div class="card job-card shadow-sm mb-3">
 
-            <div class="filename">
-                ${escapeHtml(job.filename)}
+            <div class="card-body p-4">
+
+                <div class="d-flex
+                            justify-content-between
+                            align-items-start
+                            gap-3">
+
+                    <div class="flex-grow-1">
+
+                        <div class="filename fw-bold fs-5">
+                            ${escapeHtml(job.filename)}
+                        </div>
+
+                        <div class="small text-secondary mt-1">
+                            Создано:
+                            ${formatDate(job.created_at)}
+                        </div>
+
+                    </div>
+
+                    <span
+                        class="badge text-bg-${status.color}"
+                    >
+                        ${status.text}
+                    </span>
+
+                </div>
+
+
+                <div class="mt-4">
+
+                    <div class="d-flex
+                                justify-content-between
+                                small
+                                mb-2">
+
+                        <span>
+                            Прогресс
+                        </span>
+
+                        <strong>
+                            ${progress}%
+                        </strong>
+
+                    </div>
+
+
+                    <div
+                        class="progress"
+                        role="progressbar"
+                        aria-valuenow="${progress}"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                    >
+
+                        <div
+                            class="progress-bar
+                                   ${status.progressClass}"
+                            style="width: ${progress}%"
+                        ></div>
+
+                    </div>
+
+
+                    <div class="small text-secondary mt-2">
+
+                        Обработано:
+                        ${completedBlocks}
+                        /
+                        ${totalBlocks}
+                        блоков
+
+                    </div>
+
+                </div>
+
+
+                ${estimate}
+
+
+                ${
+                    readerButtons
+                        ?
+                        `
+                        <div class="reader-buttons mt-4">
+                            ${readerButtons}
+                        </div>
+                        `
+                        :
+                        ""
+                }
+
+
+                ${
+                    controls
+                        ?
+                        `
+                        <div class="job-actions mt-3">
+                            ${controls}
+                        </div>
+                        `
+                        :
+                        ""
+                }
+
             </div>
-
-            <div class="status ${statusClass}">
-
-                Статус:
-                ${statusText(job.status)}
-
-                <br>
-
-                Обработано:
-                ${completedBlocks}
-                /
-                ${totalBlocks}
-                блоков
-
-                <br>
-
-                Прогресс:
-                ${progress}%
-
-                <br>
-
-                Создано:
-                ${formatDate(job.created_at)}
-
-            </div>
-
-            <div class="progress">
-
-                <div
-                    class="bar"
-                    style="width: ${safeProgress}%"
-                ></div>
-
-            </div>
-
-            ${estimate}
-
-            ${readerButtons}
-
-            ${controlButtons}
-
-            ${download}
 
         </div>
     `;
 }
 
 
-async function pauseJob(jobId) {
+// ---------------------------------------------------------
+// Status
+// ---------------------------------------------------------
+
+function getStatusInfo(
+    status
+) {
+
+    const statuses = {
+
+        queued: {
+            text: "В очереди",
+            color: "secondary",
+            progressClass: ""
+        },
+
+        processing: {
+            text: "Переводится",
+            color: "primary",
+            progressClass:
+                "progress-bar-striped progress-bar-animated"
+        },
+
+        finishing: {
+            text: "Завершается",
+            color: "info",
+            progressClass:
+                "progress-bar-striped progress-bar-animated"
+        },
+
+        paused: {
+            text: "Остановлен",
+            color: "warning",
+            progressClass:
+                "bg-warning"
+        },
+
+        completed: {
+            text: "Завершён",
+            color: "success",
+            progressClass:
+                "bg-success"
+        },
+
+        failed: {
+            text: "Ошибка",
+            color: "danger",
+            progressClass:
+                "bg-danger"
+        }
+    };
+
+
+    return (
+        statuses[status] ||
+        {
+            text: "Неизвестно",
+            color: "secondary",
+            progressClass: ""
+        }
+    );
+}
+
+
+// ---------------------------------------------------------
+// Date
+// ---------------------------------------------------------
+
+function formatDate(
+    value
+) {
+
+    if (!value) {
+        return "—";
+    }
+
+
+    const date =
+        new Date(value);
+
+
+    if (
+        Number.isNaN(
+            date.getTime()
+        )
+    ) {
+
+        return "—";
+    }
+
+
+    return date.toLocaleString(
+        "ru-RU"
+    );
+}
+
+
+// ---------------------------------------------------------
+// Escape
+// ---------------------------------------------------------
+
+function escapeHtml(
+    text
+) {
+
+    const div =
+        document.createElement(
+            "div"
+        );
+
+    div.textContent =
+        text ?? "";
+
+    return div.innerHTML;
+}
+
+
+function escapeAttribute(
+    text
+) {
+
+    return String(
+        text ?? ""
+    )
+        .replace(
+            /&/g,
+            "&amp;"
+        )
+        .replace(
+            /"/g,
+            "&quot;"
+        )
+        .replace(
+            /'/g,
+            "&#039;"
+        )
+        .replace(
+            /</g,
+            "&lt;"
+        )
+        .replace(
+            />/g,
+            "&gt;"
+        );
+}
+
+
+// ---------------------------------------------------------
+// Actions
+// ---------------------------------------------------------
+
+document.addEventListener(
+    "click",
+    function (event) {
+
+        const button =
+            event.target.closest(
+                "button[data-action]"
+            );
+
+
+        if (!button) {
+            return;
+        }
+
+
+        const jobId =
+            button.dataset.jobId;
+
+
+        const action =
+            button.dataset.action;
+
+
+        if (
+            action === "pause"
+        ) {
+
+            pauseJob(jobId);
+        }
+
+
+        if (
+            action === "resume"
+        ) {
+
+            resumeJob(jobId);
+        }
+    }
+);
+
+
+// ---------------------------------------------------------
+// Pause
+// ---------------------------------------------------------
+
+async function pauseJob(
+    jobId
+) {
 
     try {
 
@@ -327,14 +967,20 @@ async function pauseJob(jobId) {
 
     } catch (error) {
 
-        console.error(error);
-
-        alert(error.message);
+        alert(
+            error.message
+        );
     }
 }
 
 
-async function resumeJob(jobId) {
+// ---------------------------------------------------------
+// Resume
+// ---------------------------------------------------------
+
+async function resumeJob(
+    jobId
+) {
 
     try {
 
@@ -364,167 +1010,36 @@ async function resumeJob(jobId) {
 
     } catch (error) {
 
-        console.error(error);
-
-        alert(error.message);
-    }
-}
-
-
-function statusText(status) {
-
-    const statuses = {
-
-        queued:
-            "в очереди",
-
-        processing:
-            "переводится",
-
-        paused:
-            "остановлен",
-
-        completed:
-            "завершён",
-
-        failed:
-            "ошибка"
-    };
-
-
-    return (
-        statuses[status] ||
-        status ||
-        "неизвестно"
-    );
-}
-
-
-function formatDate(value) {
-
-    if (!value) {
-        return "—";
-    }
-
-
-    const date =
-        new Date(value);
-
-
-    if (
-        Number.isNaN(
-            date.getTime()
-        )
-    ) {
-
-        return "—";
-    }
-
-
-    return date.toLocaleString(
-        "ru-RU"
-    );
-}
-
-
-function escapeHtml(text) {
-
-    const div =
-        document.createElement("div");
-
-    div.textContent =
-        text ?? "";
-
-    return div.innerHTML;
-}
-
-
-function escapeAttribute(text) {
-
-    return String(
-        text ?? ""
-    )
-        .replace(
-            /&/g,
-            "&amp;"
-        )
-        .replace(
-            /"/g,
-            "&quot;"
-        )
-        .replace(
-            /'/g,
-            "&#039;"
-        )
-        .replace(
-            /</g,
-            "&lt;"
-        )
-        .replace(
-            />/g,
-            "&gt;"
+        alert(
+            error.message
         );
+    }
 }
 
 
-/*
- * Обработчик кнопок.
- *
- * Кнопки создаются динамически через createJob(),
- * поэтому обработчик ставим на document.
- */
+// ---------------------------------------------------------
+// Refresh button
+// ---------------------------------------------------------
 
-document.addEventListener(
-    "click",
-    function (event) {
+if (refreshButton) {
 
-        const button =
-            event.target.closest(
-                "button[data-action]"
-            );
+    refreshButton.addEventListener(
+        "click",
+        loadHistory
+    );
+}
 
 
-        if (!button) {
-            return;
-        }
+// ---------------------------------------------------------
+// Start
+// ---------------------------------------------------------
 
+if (historyContainer) {
 
-        const jobId =
-            button.dataset.jobId;
+    loadHistory();
 
-        const action =
-            button.dataset.action;
-
-
-        if (action === "pause") {
-
-            pauseJob(jobId);
-
-        }
-
-
-        if (action === "resume") {
-
-            resumeJob(jobId);
-
-        }
-    }
-);
-
-
-/*
- * Первая загрузка.
- */
-
-loadHistory();
-
-
-/*
- * Обновление истории
- * каждые 3 секунды.
- */
-
-setInterval(
-    loadHistory,
-    3000
-);
+    setInterval(
+        loadHistory,
+        HISTORY_POLL_INTERVAL
+    );
+}
