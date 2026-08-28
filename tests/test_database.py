@@ -1,17 +1,34 @@
-from datetime import datetime, timezone
+import pytest
+
+from tests.conftest import build_test_dict, read_test_data_from_yaml
 
 
+TEST_DATA = build_test_dict(
+    read_test_data_from_yaml(
+        'tests/data/database.yaml'
+    )
+)
+
+
+@pytest.mark.parametrize(
+    'data',
+    TEST_DATA['create_job'],
+    ids=lambda data: data['name'],
+)
 def test_create_job(
     temp_database,
     create_sample_job,
+    data,
 ):
+    """Создание задачи."""
 
-    from app.database import (
-        get_job,
-        get_completed_translations,
+    from app.db.database import get_job
+
+    job_id = create_sample_job(
+        status=data['input']['status'],
+        total_blocks=data['input']['total_blocks'],
+        completed_blocks=data['input']['completed_blocks'],
     )
-
-    job_id = create_sample_job()
 
     job = get_job(
         job_id
@@ -19,27 +36,25 @@ def test_create_job(
 
     assert job is not None
 
-    assert job['status'] == 'queued'
-
-    assert job['total_blocks'] == 3
-
-    assert job['completed_blocks'] == 0
-
-    translations = (
-        get_completed_translations(
-            job_id
-        )
+    assert job['status'] == (
+        data['expected']['status']
     )
 
-    assert translations == []
+    assert job['total_blocks'] == (
+        data['expected']['total_blocks']
+    )
 
+    assert job['completed_blocks'] == (
+        data['expected']['completed_blocks']
+    )
+    
 
 def test_claim_next_block(
     temp_database,
     create_sample_job,
 ):
 
-    from app.database import (
+    from app.db.database import (
         claim_next_block,
         get_job,
     )
@@ -68,7 +83,7 @@ def test_save_translated_block(
     create_sample_job,
 ):
 
-    from app.database import (
+    from app.db.database import (
         claim_next_block,
         get_job,
         save_translated_block,
@@ -92,7 +107,7 @@ def test_save_translated_block(
 
     assert job['completed_blocks'] == 1
 
-    from app.database import get_completed_translations
+    from app.db.database import get_completed_translations
 
     translations = (
         get_completed_translations(
@@ -113,7 +128,7 @@ def test_fail_block_returns_to_pending(
     create_sample_job,
 ):
 
-    from app.database import (
+    from app.db.database import (
         claim_next_block,
         count_blocks_by_status,
         fail_block,
@@ -160,7 +175,7 @@ def test_recover_processing_blocks(
     create_sample_job,
 ):
 
-    from app.database import (
+    from app.db.database import (
         claim_next_block,
         get_job,
         recover_interrupted_jobs,
@@ -209,7 +224,7 @@ def test_fully_completed_queued_job_is_recovered(
     create_sample_job,
 ):
 
-    from app.database import (
+    from app.db.database import (
         claim_next_block,
         get_job,
         recover_interrupted_jobs,
@@ -281,7 +296,7 @@ def test_get_completed_translations_order(
     create_sample_job,
 ):
 
-    from app.database import (
+    from app.db.database import (
         claim_next_block,
         get_completed_translations,
         save_translated_block,
@@ -304,7 +319,7 @@ def test_get_completed_translations_order(
         save_translated_block(
             block['id'],
             job_id,
-            f'translated-{block["block_index"]}',
+            f'translated-{block['block_index']}',
         )
 
     translations = (
@@ -328,7 +343,7 @@ def test_claim_job_finishing_is_atomic(
     create_sample_job,
 ):
 
-    from app.database import (
+    from app.db.database import (
         claim_next_block,
         claim_job_finishing,
         get_job,

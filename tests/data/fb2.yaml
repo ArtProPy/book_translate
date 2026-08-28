@@ -1,0 +1,51 @@
+parse:
+  basic:
+    - name: "001 simple book"
+      input:
+        paragraphs:
+          - "Hello"
+          - "World"
+      expected:
+        blocks: 2
+
+    - name: "002 three paragraphs"
+      input:
+        paragraphs:
+          - "One"
+          - "Two"
+          - "Three"
+      expected:
+        blocks: 3
+
+
+translation:
+  basic:
+    - name: "001 translate two paragraphs"
+      input:
+        original:
+          - "Hello"
+          - "World"
+        translated:
+          - "Привет"
+          - "Мир"
+      expected:
+        text:
+          - "Привет"
+          - "Мир"
+
+    - name: "002 translate one paragraph"
+      input:
+        original:
+          - "Hello"
+        translated:
+          - "Привет"
+      expected:
+        text:
+          - "Привет"
+
+
+invalid:
+  basic:
+    - name: "001 missing translation node"
+      expected:
+        error: true

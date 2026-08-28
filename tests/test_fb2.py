@@ -1,11 +1,8 @@
-from pathlib import Path
-
-
 def test_build_translated_fb2(
     tmp_path,
 ):
 
-    from app.fb2 import (
+    from app.parser.fb2 import (
         build_translated_fb2,
     )
 

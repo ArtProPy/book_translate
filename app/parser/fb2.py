@@ -31,9 +31,7 @@ def local_name(element):
     ).localname
 
 
-def should_translate(
-    element,
-):
+def should_translate(element):
 
     return (
         local_name(element)
@@ -41,10 +39,7 @@ def should_translate(
     )
 
 
-def get_text(
-    node,
-    kind,
-):
+def get_text(node, kind):
 
     if kind == 'text':
         return node.text or ""
@@ -52,11 +47,7 @@ def get_text(
     return node.tail or ""
 
 
-def set_text(
-    node,
-    kind,
-    value,
-):
+def set_text(node, kind, value):
 
     if kind == 'text':
         node.text = value
@@ -64,18 +55,14 @@ def set_text(
         node.tail = value
 
 
-def text_hash(
-    text: str,
-):
+def text_hash(text: str):
 
     return hashlib.sha256(
         text.encode('utf-8')
     ).hexdigest()
 
 
-def parse_fb2(
-    path: Path,
-):
+def parse_fb2(path: Path):
 
     parser = etree.XMLParser(
         remove_blank_text=False,
@@ -89,9 +76,7 @@ def parse_fb2(
     )
 
 
-def collect_blocks(
-    tree,
-):
+def collect_blocks(tree):
 
     root = tree.getroot()
 

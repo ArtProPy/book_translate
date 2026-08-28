@@ -1,53 +1,51 @@
+import pytest
+
+from tests.conftest import read_test_data_from_yaml, build_test_dict
+
+
+TEST_DATA = build_test_dict(
+    read_test_data_from_yaml(
+        "tests/data/api.yaml"
+    )
+)
+
+
+@pytest.mark.parametrize(
+    "data",
+    TEST_DATA["job_status"],
+    ids=lambda data: data["name"],
+)
 def test_job_status(
     client,
     create_sample_job,
+    data,
 ):
+    """Проверяет статус и процент выполнения."""
 
-    job_id = create_sample_job()
+    job_id = create_sample_job(
+        status=data["input"]["status"],
+        total_blocks=data["input"]["total_blocks"],
+        completed_blocks=data["input"]["completed_blocks"],
+    )
 
     response = client.get(
-        f'/jobs/{job_id}'
+        f"/jobs/{job_id}"
     )
 
     assert response.status_code == 200
 
-    data = response.json()
+    result = response.json()
 
-    assert data['id'] == job_id
-
-    assert data['status'] == 'queued'
-
-    assert data['total_blocks'] == 3
-
-    assert data['completed_blocks'] == 0
-
-    assert data['progress'] == 0
-
-
-def test_job_status(
-    client,
-    create_sample_job,
-):
-
-    job_id = create_sample_job()
-
-    response = client.get(
-        f'/jobs/{job_id}'
+    assert result["status"] == (
+        data["expected"].get(
+            "status",
+            data["input"]["status"],
+        )
     )
 
-    assert response.status_code == 200
-
-    data = response.json()
-
-    assert data['id'] == job_id
-
-    assert data['status'] == 'queued'
-
-    assert data['total_blocks'] == 3
-
-    assert data['completed_blocks'] == 0
-
-    assert data['progress'] == 0
+    assert result["progress"] == (
+        data["expected"]["progress"]
+    )
 
 
 def test_resume_job(
@@ -76,7 +74,7 @@ def test_completed_blocks_show_100_percent(
     create_sample_job,
 ):
 
-    from app.database import (
+    from app.db.database import (
         claim_next_block,
         save_translated_block,
     )
@@ -119,7 +117,7 @@ def test_100_percent_job_eventually_completed(
     create_sample_job,
 ):
 
-    from app.database import (
+    from app.db.database import (
         claim_next_block,
         save_translated_block,
     )

@@ -1,11 +1,9 @@
-import asyncio
-
 import pytest
 
 
 def test_worker_module_has_required_database_functions():
 
-    import app.database as database
+    import app.db.database as database
 
     required = [
         'get_job_for_worker',
@@ -35,11 +33,11 @@ async def test_worker_can_finish_fully_translated_job(
     tmp_path,
 ):
 
-    from app.worker import TranslationWorker
+    from app.worker.worker import TranslationWorker
 
     job_id = create_sample_job()
 
-    import app.database as database
+    import app.db.database as database
 
     # Сначала вручную полностью переводим блоки.
     while True:

@@ -1,0 +1,83 @@
+job_status:
+  basic:
+    - name: "001 queued job"
+      input:
+        status: "queued"
+        total_blocks: 10
+        completed_blocks: 3
+      expected:
+        status: "queued"
+        progress: 30.0
+
+    - name: "002 completed job"
+      input:
+        status: "completed"
+        total_blocks: 10
+        completed_blocks: 10
+      expected:
+        status: "completed"
+        progress: 100.0
+
+    - name: "003 empty job"
+      input:
+        status: "queued"
+        total_blocks: 0
+        completed_blocks: 0
+      expected:
+        progress: 0
+
+
+resume:
+  basic:
+    - name: "001 resume paused job"
+      input:
+        status: "paused"
+      expected:
+        status: "queued"
+
+    - name: "002 resume completed job"
+      input:
+        status: "completed"
+      expected:
+        error: true
+
+
+pause:
+  basic:
+    - name: "001 pause queued job"
+      input:
+        status: "queued"
+      expected:
+        status: "paused"
+
+    - name: "002 pause processing job"
+      input:
+        status: "processing"
+      expected:
+        status: "paused"
+
+lifecycle:
+  basic:
+    - name: "001 complete one block"
+      input:
+        blocks: 1
+      expected:
+        completed_blocks: 1
+        progress: 100.0
+        status: "completed"
+
+    - name: "002 complete three blocks"
+      input:
+        blocks: 3
+      expected:
+        completed_blocks: 3
+        progress: 100.0
+        status: "completed"
+
+    - name: "003 complete five blocks"
+      input:
+        blocks: 5
+      expected:
+        completed_blocks: 5
+        progress: 100.0
+        status: "completed"

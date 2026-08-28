@@ -80,7 +80,7 @@ async function loadHistory() {
                             </p>
 
                             <a
-                                href="/"
+                                href="/app/staticatic"
                                 class="btn btn-primary"
                             >
                                 Начать перевод
