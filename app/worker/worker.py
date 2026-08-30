@@ -30,6 +30,8 @@ from app.translator import (
     GoogleTranslator,
 )
 
+from app.websocket.manager import manager
+
 
 logger = logging.getLogger(
     'worker'
@@ -585,6 +587,19 @@ class TranslationWorker:
                     ],
                 )
 
+                # notify user via websocket if possible
+                try:
+                    user_id = current_job.get('user_id')
+                    if user_id:
+                        payload = {
+                            'event': 'history.update',
+                            'job_id': job_id,
+                            'output_path': current_job.get('output_path'),
+                        }
+                        await manager.send_personal_message(payload, str(user_id))
+                except Exception:
+                    logger.exception('Failed to send websocket notification for job %s', job_id)
+
         except Exception as exc:
 
             logger.exception(
@@ -597,3 +612,16 @@ class TranslationWorker:
                 job_id,
                 str(exc),
             )
+
+            # notify user about failure
+            try:
+                user_id = current_job.get('user_id')
+                if user_id:
+                    payload = {
+                        'event': 'history.error',
+                        'job_id': job_id,
+                        'error': str(exc),
+                    }
+                    await manager.send_personal_message(payload, str(user_id))
+            except Exception:
+                logger.exception('Failed to send websocket error notification for job %s', job_id)
