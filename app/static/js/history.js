@@ -1036,10 +1036,74 @@ if (refreshButton) {
 
 if (historyContainer) {
 
+    // Initial load (fallback)
     loadHistory();
 
-    setInterval(
+    // Start polling as a fallback; will be paused when WS connects.
+    const pollInterval = setInterval(
         loadHistory,
         HISTORY_POLL_INTERVAL
     );
+
+    // WebSocket setup for live updates
+    (function startHistoryWS() {
+        let backoff = 1000; // 1s
+        let ws = null;
+        let connected = false;
+
+        function connect() {
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const url = `${protocol}//${location.host}/ws/history`;
+            ws = new WebSocket(url);
+
+            ws.addEventListener('open', () => {
+                console.debug('History WS connected');
+                connected = true;
+                backoff = 1000; // reset backoff
+                // stop polling when WS is active
+                clearInterval(pollInterval);
+            });
+
+            ws.addEventListener('message', (ev) => {
+                try {
+                    const msg = JSON.parse(ev.data);
+
+                    if (msg.type === 'snapshot') {
+                        const jobs = msg.data || [];
+                        jobs.forEach(updateSpeedHistory);
+                        historyContainer.innerHTML = jobs.map(createJob).join('');
+                    } else if (msg.type === 'update') {
+                        const job = msg.data;
+                        if (!job) return;
+                        updateSpeedHistory(job);
+
+                        // Prepend new job to the list
+                        // Simple approach: re-fetch current HTML and insert new card at top
+                        const html = createJob(job);
+                        historyContainer.insertAdjacentHTML('afterbegin', html);
+                    }
+                } catch (err) {
+                    console.error('WS message parse error', err);
+                }
+            });
+
+            ws.addEventListener('close', () => {
+                console.warn('History WS closed');
+                connected = false;
+                // resume polling
+                setTimeout(() => {
+                    if (!connected) connect();
+                }, backoff);
+                backoff = Math.min(backoff * 2, 30000);
+            });
+
+            ws.addEventListener('error', (e) => {
+                console.error('History WS error', e);
+                try { ws.close(); } catch (e) {}
+            });
+        }
+
+        connect();
+    })();
+
 }
