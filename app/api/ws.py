@@ -15,6 +15,7 @@ async def ws_endpoint(websocket: WebSocket, user_id: str = Query(..., descriptio
 
     В production замените user_id query на безопасную авторизацию (jwt/session).
     """
+
     await manager.connect(websocket, user_id)
     try:
         while True:

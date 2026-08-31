@@ -5,6 +5,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from starlette.staticfiles import StaticFiles
 
 from app.db.database import init_database, recover_interrupted_jobs
+from app.translate.translate import install_language_package
 from conf.setting import DESCRIPTION, PROJECT, STATIC_DIR
 from app.worker.worker import TranslationWorker
 from conf.logger import logging
@@ -19,6 +20,8 @@ worker = TranslationWorker()
 async def lifespan(app: FastAPI):
 
     init_database()
+
+    install_language_package('ru', 'en')
 
     recover_interrupted_jobs()
 

@@ -10,6 +10,7 @@ handler = TimedRotatingFileHandler(
     backupCount=7,
     encoding='utf-8',
 )
+
 logging.basicConfig(
     level=logging.DEBUG,
     format=(
@@ -23,3 +24,6 @@ logging.basicConfig(
         logging.StreamHandler(),
     ],
 )
+
+# убираем логи `argostranslate`
+logging.getLogger('argostranslate').setLevel(logging.WARNING)

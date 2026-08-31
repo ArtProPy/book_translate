@@ -1037,9 +1037,9 @@ if (refreshButton) {
 if (historyContainer) {
 
     loadHistory();
-
-    setInterval(
-        loadHistory,
-        HISTORY_POLL_INTERVAL
-    );
+//     Переодическая подгрузка данных истории
+//     setInterval(
+//         loadHistory,
+//         HISTORY_POLL_INTERVAL
+//     );
 }

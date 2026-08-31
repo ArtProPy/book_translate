@@ -20,14 +20,10 @@ from app.parser.fb2 import (
     build_translated_fb2,
     split_text,
 )
+from app.translate.translate import translate_text
 
 from conf.setting import (
-    MAX_CONCURRENT_REQUESTS,
     WORKER_COUNT,
-)
-
-from app.translator import (
-    GoogleTranslator,
 )
 
 from app.websocket.manager import manager
@@ -48,16 +44,7 @@ class TranslationWorker:
 
         self.workers = []
 
-        self.translator = (
-            GoogleTranslator(
-                source_language='ru',
-                target_language='en',
-                max_concurrent=(
-                    MAX_CONCURRENT_REQUESTS
-                ),
-                max_retries=5,
-            )
-        )
+        self.translator = translate_text
 
     # =====================================================
     # Start
@@ -393,7 +380,7 @@ class TranslationWorker:
                 )
 
                 translated = (
-                    await self.translator.translate(
+                    self.translator(
                         chunk
                     )
                 )

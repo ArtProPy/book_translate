@@ -17,7 +17,7 @@ logger = logging.getLogger('translator')
 # Exceptions
 # ============================================================
 
-
+# todo Проверить необходимость данного кода (всего файла)
 class TranslationError(Exception):
     """Base exception for translation failures."""
 
@@ -195,8 +195,20 @@ class HTTPTranslationBackend(
                 max_keepalive_connections=max_concurrent,
             ),
             headers={
-                'Accept': 'application/json',
-                'User-Agent': user_agent,
+                'Accept': (
+                    'application/json, text/plain, */*'
+                ),
+                'Accept-Language': (
+                    'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7'
+                ),
+                'User-Agent': (
+                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                    'AppleWebKit/537.36 (KHTML, like Gecko) '
+                    'Chrome/139.0.0.0 Safari/537.36'
+                ),
+                'Referer': (
+                    'https://translate.google.com/'
+                ),
             },
         )
 
@@ -213,31 +225,32 @@ class HTTPTranslationBackend(
 
     async def _wait_for_rate_limit(self) -> None:
         """
-        Controls request frequency.
+        Global serialized request scheduler.
 
-        Semaphore controls concurrency.
-        This controls requests per second.
+        Guarantees that requests from this backend are started
+        no more frequently than min_request_interval.
         """
 
         async with self._rate_lock:
             loop = asyncio.get_running_loop()
+
             now = loop.time()
 
-            wait = self._next_request_at - now
-
-            if wait > 0:
-                await asyncio.sleep(wait)
+            if self._next_request_at > now:
+                await asyncio.sleep(
+                    self._next_request_at - now
+                )
 
             jitter = random.uniform(
                 0.0,
                 min(
-                    0.25,
+                    1.0,
                     self.min_request_interval * 0.25,
                 ),
             )
 
             self._next_request_at = (
-                asyncio.get_running_loop().time()
+                loop.time()
                 + self.min_request_interval
                 + jitter
             )
@@ -389,8 +402,7 @@ class GoogleTranslator(
     name = 'google'
 
     URL = (
-        'https://translate.googleapis.com/'
-        'translate_a/single'
+        'https://translate.google.com/'
     )
 
     RETRYABLE_STATUS_CODES = {
@@ -442,6 +454,8 @@ class GoogleTranslator(
             ('sl', self.source_language),
             ('tl', self.target_language),
             ('dt', 't'),
+            ('ie', 'UTF-8'),
+            ('oe', 'UTF-8'),
             ('q', text),
         ]
 
@@ -550,6 +564,7 @@ class GoogleTranslator(
                 response.raise_for_status()
 
                 try:
+                    result = response.text
                     data = response.json()
 
                 except ValueError as exc:
@@ -1069,8 +1084,8 @@ def create_translation_router(
         GoogleTranslator(
             source_language=source_language,
             target_language=target_language,
-            max_concurrent=2,
-            requests_per_second=1.0,
+            max_concurrent=1,
+            requests_per_second=0.25,
             max_retries=3,
         )
     ]
