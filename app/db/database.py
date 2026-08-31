@@ -131,6 +131,32 @@ def create_job(
         # Фиксируем задачу и все её блоки одной транзакцией.
         connection.commit()
 
+        # Попытка уведомить подключённых WebSocket-клиентов о новой задаче.
+        try:
+            # Импорт внутри блока, чтобы избежать циклических импортов при загрузке модулей.
+            from app.api.ws import history_manager
+            import asyncio
+
+            summary = {
+                "id": job_id,
+                "original_filename": original_filename,
+                "status": "queued",
+                "total_blocks": len(blocks),
+                "completed_blocks": 0,
+                "created_at": created_at,
+            }
+
+            # Планируем асинхронную отправку в текущем event loop, если он доступен.
+            try:
+                loop = asyncio.get_running_loop()
+                loop.create_task(history_manager.broadcast({"type": "update", "data": summary}))
+            except RuntimeError:
+                # Нет запущенного цикла (возможно вызывается вне ASGI); просто пропускаем.
+                pass
+        except Exception:
+            # Игнорируем ошибки уведомления, не мешая созданию задачи.
+            pass
+
     except Exception:
         # Если создание задачи или хотя бы одного блока завершилось
         # ошибкой, отменяем все изменения текущей транзакции.
